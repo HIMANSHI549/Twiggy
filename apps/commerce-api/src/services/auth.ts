@@ -72,7 +72,7 @@ export async function createEvaluationUser(input: {
   diet: "veg" | "jain" | "eggetarian" | "nonveg";
   allergens: string[];
   city: string;
-  budget?: number;
+  budget: number;
 }): Promise<string> {
   const nonce = randomUUID();
   const passwordHash = await bcrypt.hash(randomUUID(), bcryptRounds);

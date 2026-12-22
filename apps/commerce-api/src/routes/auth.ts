@@ -39,7 +39,7 @@ const evalSchema = z.object({
   diet: z.enum(dietValues),
   allergens: z.array(z.string().trim().min(1).max(64)).max(30),
   city: z.string().trim().min(1).max(100),
-  budget: z.number().int().positive().max(1_000_000).optional(),
+  budget: z.number().int().positive().max(1_000_000),
 });
 
 const updateProfileSchema = z.object({

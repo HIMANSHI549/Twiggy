@@ -1,6 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import { PrismaClient, Diet } from "@prisma/client";
+import dotenv from "dotenv";
+import { PrismaClient } from "@prisma/client";
+
+dotenv.config({ path: path.resolve(process.cwd(), "../../.env") });
 
 const prisma = new PrismaClient();
 
