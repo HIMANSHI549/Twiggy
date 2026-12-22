@@ -186,6 +186,7 @@ restaurantRouter.get("/api/restaurants/:id/menu", optionalAuthenticate, async (r
       where: { id },
       select: {
         id: true,
+        cuisine: true,
         latitude: true,
         longitude: true,
         isOpen: true,
@@ -240,7 +241,7 @@ restaurantRouter.get("/api/restaurants/:id/menu", optionalAuthenticate, async (r
       orderable: restaurant.isOpen,
     }));
     res.json({
-      restaurant: { id: restaurant.id, isOpen: restaurant.isOpen },
+      restaurant: { id: restaurant.id, cuisine: restaurant.cuisine, isOpen: restaurant.isOpen },
       data,
       pagination: pagination(query.page, query.limit, total),
     });

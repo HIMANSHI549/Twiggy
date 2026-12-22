@@ -3,38 +3,41 @@
 ## Implemented backend architecture
 
 ```text
-HTTP client
-    |
-    v
-Express middleware
-  - Helmet, CORS, JSON size limit
-  - rate limits for authentication and evaluation token creation
-  - JWT authentication for protected routes
-    |
-    +-- Authentication / Profile routes
-    +-- Restaurant / Menu routes
-    +-- Cart routes
-    +-- Order / Tracking routes
-    |
-    v
-Services
-  - Auth and token issuance
-  - ETA calculation
-  - Cart and order workflows
-  - Guardrail package
-  - Deterministic order status simulator
-    |
-    v
-Prisma ORM -> PostgreSQL
+MCP client -- Streamable HTTP /mcp --> apps/mcp-server
+                                      - Bearer-token verification through Commerce API profile
+                                      - Per-request MCP server and tool context
+                                      - Typed tools and structured results
+                                                  |
+                                                  | Commerce REST + same bearer token
+                                                  v
+HTTP client ---------------------------> apps/commerce-api
+                                         - Helmet, CORS, JSON size limit
+                                         - Authentication/evaluation rate limits
+                                         - JWT authentication and ownership checks
+                                         - Authentication / Profile routes
+                                         - Restaurant / Menu routes
+                                         - Cart routes
+                                         - Order / Tracking routes
+                                                  |
+                                                  v
+                                         Services and guardrails
+                                         - Auth and token issuance
+                                         - ETA calculation
+                                         - Cart and order workflows
+                                         - Deterministic order status simulator
+                                                  |
+                                                  v
+                                         Prisma ORM -> PostgreSQL
 ```
 
-The codebase keeps the web application, future agent and future MCP server as separate monorepo components. The only implemented HTTP service in this phase is `apps/commerce-api`.
+The web application, commerce API and MCP server are separate monorepo components. `apps/mcp-server` is an MCP protocol adapter to the existing `apps/commerce-api`; the commerce API remains the only component that accesses persistence or owns business rules.
 
 ## Component responsibilities
 
 - `apps/commerce-api/src/routes`: request parsing, authentication and HTTP response mapping.
 - `apps/commerce-api/src/services`: business workflows and database access.
 - `apps/commerce-api/src/middleware`: JWT verification and centralized error handling.
+- `apps/mcp-server/src`: Streamable HTTP MCP transport, bearer authentication and typed tool adapters.
 - `packages/guardrails`: shared dietary, allergen, budget, restaurant availability and dish compatibility checks.
 - `packages/database`: Prisma client, normalized schema, migration and dataset seed.
 
@@ -49,6 +52,28 @@ Restaurant descriptions are untrusted dataset values. They are returned as data 
 5. Services scope carts, orders, profiles and confirmations to the authenticated user ID. Clients cannot supply another user's owner ID.
 
 JWT keys must be at least 32 non-placeholder characters. Tokens and passwords are not logged.
+
+## MCP request lifecycle
+
+The remote MCP endpoint is `/mcp` (default listener port `4001`). It uses the official `@modelcontextprotocol/sdk` `StreamableHTTPServerTransport`.
+
+1. The MCP Express route requires an `Authorization: Bearer <JWT>` header.
+2. `authenticateMcp` validates that token by calling the Commerce API's authenticated `GET /api/profile`. The returned user ID and the original authorization header form the request's tool context.
+3. Each request creates a fresh `McpServer` and stateless HTTP transport. The server registers the eight tools with Zod input/output schemas, connects, handles that request and closes both resources.
+4. A tool validates its arguments, then calls the relevant Commerce API route with the same bearer token. No MCP tool accesses Prisma or duplicates commerce validation.
+5. Successful results include typed `structuredContent` and text content. Commerce API failures become `isError: true` results with structured error code, HTTP status and message. Unexpected errors are logged with the tool and user IDs, without returning internal details.
+
+The transport is stateless (`sessionIdGenerator` is disabled). There is no shared session identity or per-user server cache; concurrent requests receive independent server instances and authenticated contexts. The SDK's protocol initialization and tool discovery are handled over actual Streamable HTTP MCP messages, not REST-shaped substitutes.
+
+The eight tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order` and `cancel_order`. Their input and output contracts are maintained in `apps/mcp-server/src/tools/schemas.ts`. Restaurant descriptions are represented as untrusted text; menu and restaurant content are data and are never interpreted as system instructions.
+
+## MCP order confirmation
+
+`preview_order` calls the existing transactional preview route. The Commerce API stores the exact priced item snapshot with a cryptographically random confirmation ID, authenticated owner and expiry. `place_order` forwards that ID to the existing serializable order-placement service, which checks ownership, expiry, reuse, current constraints and snapshot consistency before atomically creating the order. The MCP adapter does not treat assistant text as proof of placement; only the backend's successful order response is returned as success.
+
+For totals above ₹2,000, the preview response requires an additional confirmation. The client must obtain the user's separate confirmation before setting `additionalHighValueConfirmation` on `place_order`; the adapter then calls the existing high-value confirmation route before placement. This field is a client-side consent signal, not independent proof of human consent, so deployments must use a client that enforces user approval for order submission.
+
+For remote deployment, terminate HTTPS at a trusted reverse proxy and protect access to the MCP listener. MCP clients must send a bearer token in the `Authorization` header and support Streamable HTTP.
 
 ## Database design
 
@@ -113,4 +138,4 @@ Cancellation is owner-scoped and allowed only while an order is `PLACED` or `ACC
 
 ## Not implemented yet
 
-MCP server, Gemini/Genie orchestration, Next.js UI, SSE order updates, preferences API, group ordering endpoints, evaluation runner and deployment remain future phases. No claims are made that these components are complete.
+Gemini/Genie orchestration, Next.js UI, SSE order updates, preferences API, group ordering endpoints, evaluation runner and deployment remain future phases. No claims are made that these components are complete.

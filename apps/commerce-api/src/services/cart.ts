@@ -2,6 +2,7 @@ import { Prisma, prisma } from "@twiggy/database";
 import {
   assertBudget,
   assertDishAllowed,
+  GuardrailError,
   type GuardrailProfile,
 } from "@twiggy/guardrails";
 import { HttpError } from "../errors.js";
@@ -29,6 +30,42 @@ export async function getCart(userId: string) {
     include: cartInclude,
   });
   const subtotal = cart.items.reduce((sum, item) => sum + item.dish.price * item.quantity, 0);
+  const profile = await prisma.userProfile.findUnique({ where: { userId } });
+  const validationWarnings: Array<{ dishId?: string; code: string; message: string }> = [];
+  if (profile) {
+    for (const item of cart.items) {
+      try {
+        assertDishAllowed(
+          {
+            diet: profile.diet,
+            allergens: profile.allergens,
+            defaultBudget: profile.defaultBudget,
+          },
+          item.dish,
+          item.dish.restaurant,
+        );
+      } catch (error) {
+        if (!(error instanceof GuardrailError)) throw error;
+        validationWarnings.push({
+          dishId: item.dishId,
+          code: error.code,
+          message: error.message,
+        });
+      }
+    }
+    try {
+      assertBudget(
+        { defaultBudget: profile.defaultBudget },
+        subtotal,
+      );
+    } catch (error) {
+      if (!(error instanceof GuardrailError)) throw error;
+      validationWarnings.push({
+        code: error.code,
+        message: error.message,
+      });
+    }
+  }
   return {
     id: cart.id,
     items: cart.items.map((item) => ({
@@ -44,6 +81,7 @@ export async function getCart(userId: string) {
     subtotal,
     deliveryFee: 0,
     total: subtotal,
+    validationWarnings,
   };
 }
 
