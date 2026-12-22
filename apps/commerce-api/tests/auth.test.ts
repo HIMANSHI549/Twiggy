@@ -30,6 +30,11 @@ afterAll(async () => {
 });
 
 describe("authentication and profiles", () => {
+  it("keeps the health check and public restaurant endpoints unauthenticated", async () => {
+    expect((await request(app).get("/health")).status).toBe(200);
+    expect((await request(app).get("/api/restaurants")).status).toBe(200);
+  });
+
   it("registers with a hashed password and returns a usable bearer token", async () => {
     const response = await register(`auth-${crypto.randomUUID()}@example.test`);
     expect(response.status).toBe(201);
@@ -63,6 +68,13 @@ describe("authentication and profiles", () => {
 
   it("creates a fresh evaluation user on each valid request and returns only a token", async () => {
     const body = { diet: "veg", allergens: ["peanuts"], city: "Jaipur", budget: 500 };
+    const invalid = await request(app).post("/api/eval/token").send({
+      diet: "veg",
+      allergens: [],
+      city: "Jaipur",
+    });
+    expect(invalid.status).toBe(400);
+
     const first = await request(app).post("/api/eval/token").send(body);
     const second = await request(app).post("/api/eval/token").send(body);
     expect(first.status).toBe(201);

@@ -1,9 +1,10 @@
 import type { RequestHandler } from "express";
 import jwt, { type JwtPayload } from "jsonwebtoken";
+import { prisma } from "@twiggy/database";
 import { jwtSecret } from "../config.js";
 import { HttpError } from "../errors.js";
 
-export const authenticate: RequestHandler = (req, _res, next) => {
+export const authenticate: RequestHandler = async (req, _res, next) => {
   const authorization = req.header("authorization");
   const match = authorization?.match(/^Bearer\s+([^\s]+)$/i);
   if (!match) {
@@ -11,19 +12,28 @@ export const authenticate: RequestHandler = (req, _res, next) => {
     return;
   }
 
+  let userId: string;
   try {
     const decoded = jwt.verify(match[1], jwtSecret());
     if (typeof decoded === "string" || typeof (decoded as JwtPayload).sub !== "string") {
-      throw new HttpError(401, "INVALID_TOKEN", "The bearer token is invalid.");
+      throw new Error("Missing token subject.");
     }
-    req.user = { userId: (decoded as JwtPayload).sub as string };
-    next();
-  } catch (error) {
-    if (error instanceof HttpError) {
-      next(error);
+    userId = (decoded as JwtPayload).sub as string;
+  } catch {
+    next(new HttpError(401, "INVALID_TOKEN", "The bearer token is invalid or expired."));
+    return;
+  }
+
+  try {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!user) {
+      next(new HttpError(401, "INVALID_TOKEN", "The token's user no longer exists."));
       return;
     }
-    next(new HttpError(401, "INVALID_TOKEN", "The bearer token is invalid or expired."));
+    req.user = { userId: user.id };
+    next();
+  } catch (error) {
+    next(error);
   }
 };
 
