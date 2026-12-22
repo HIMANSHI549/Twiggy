@@ -60,6 +60,8 @@ npm run db:seed
 npx tsx scripts/verify-database.ts
 ```
 
+`db:migrate` applies the checked-in migrations non-interactively. Create and review a new Prisma migration whenever the schema changes; do not edit an already-applied migration.
+
 Start the API:
 
 ```powershell
