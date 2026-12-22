@@ -12,8 +12,9 @@ Twiggy is a food-ordering platform foundation with a Node.js/TypeScript commerce
 - Snapshot-based order previews with expiring, single-use, user-bound confirmation IDs.
 - A second confirmation step for totals over ₹2,000.
 - Order tracking, cancellation and a deterministic order-status simulator.
+- An authenticated MCP server using the official TypeScript SDK and Streamable HTTP transport.
 
-The MCP server, Genie agent, web frontend, SSE tracking, advanced features, deployment and full 25-intent evaluation are not implemented yet.
+The Genie agent, web frontend, SSE tracking, advanced features, deployment and full 25-intent evaluation are not implemented yet.
 
 ## Technology
 
@@ -21,6 +22,7 @@ The MCP server, Genie agent, web frontend, SSE tracking, advanced features, depl
 - TypeScript, Express, Zod
 - PostgreSQL 16, Prisma 6
 - bcryptjs password hashes and signed JWT access tokens
+- `@modelcontextprotocol/sdk` Streamable HTTP server
 - Vitest and Supertest
 - Docker Compose for local PostgreSQL
 
@@ -28,6 +30,7 @@ The MCP server, Genie agent, web frontend, SSE tracking, advanced features, depl
 
 ```text
 apps/commerce-api/       Express API, services, routes and integration tests
+apps/mcp-server/         Authenticated Streamable HTTP MCP server and tool tests
 packages/database/       Prisma schema, migrations, client and dataset seed
 packages/guardrails/     Shared dietary, allergen, budget and availability checks
 packages/shared-types/   Reserved for shared API contracts
@@ -78,6 +81,7 @@ See `.env.example`. The backend needs:
 - `JWT_SECRET` (at least 32 characters; the example placeholder is intentionally rejected)
 - Optional `JWT_EXPIRES_IN`, `CORS_ORIGINS`, `PORT`
 - Optional `ORDER_SIMULATOR_ENABLED` and `ORDER_SIMULATOR_INTERVAL_MS`
+- `COMMERCE_API_URL` and `MCP_PORT` for the MCP server (defaults: `http://localhost:4000` and `4001`)
 
 Never commit `.env` files or live credentials.
 
@@ -180,18 +184,90 @@ Example preview response:
 
 Order statuses progress one step per simulator tick: `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`. Each order remains in a terminal status once delivered or cancelled.
 
+### MCP server
+
+The MCP service is a separate workspace and delegates all reads and ordering operations to the Commerce API. It does not access Prisma directly or duplicate commerce rules. Its remote Streamable HTTP endpoint is `http://localhost:4001/mcp` by default; configure `MCP_PORT` to change the listener and `COMMERCE_API_URL` to point to the Commerce API.
+
+Start the services in separate terminals:
+
+```powershell
+npm run dev --workspace @twiggy/commerce-api
+npm run dev --workspace @twiggy/mcp-server
+```
+
+Every MCP request requires `Authorization: Bearer <JWT>`. Create an evaluation token (the endpoint creates a new user for each valid request) with:
+
+```powershell
+$tokenResponse = Invoke-RestMethod -Method Post `
+  -Uri http://localhost:4000/api/eval/token `
+  -ContentType 'application/json' `
+  -Body '{"diet":"veg","allergens":[],"city":"Bengaluru","budget":1000}'
+$token = $tokenResponse.token
+```
+
+The MCP server verifies the token by calling the Commerce API's authenticated `GET /api/profile`, then forwards the same bearer token with each tool request. The API remains responsible for authorization, ownership and business-rule checks.
+
+#### MCP tools
+
+The server exposes exactly these tools:
+
+| Tool | Purpose | Example input |
+| --- | --- | --- |
+| `search_restaurants` | Search by city, cuisine, diet, maximum price, minimum rating and optional ETA/location. | `{"city":"Bengaluru","diet":"veg","maxPrice":500,"minRating":4}` |
+| `get_menu` | Get a restaurant menu with prices, cuisine, dietary category, spice, allergens, preparation time and availability. | `{"restaurantId":"R001","diet":"veg"}` |
+| `add_to_cart` | Add an available dish; the Commerce API enforces diet, allergy, quantity, restaurant and budget rules. | `{"dishId":"D0001","quantity":1}` |
+| `view_cart` | View the user's cart, server-calculated totals and validation warnings. | `{}` |
+| `preview_order` | Validate the cart and create an expiring confirmation ID bound to the user and exact snapshot. | `{}` |
+| `place_order` | Place that exact order through the transactional API using its valid confirmation ID. | `{"confirmationId":"<preview-id>"}` |
+| `track_order` | Get status, items and total for the authenticated user's order. | `{"orderId":"<order-id>"}` |
+| `cancel_order` | Cancel an owned order while its status is `PLACED` or `ACCEPTED`. | `{"orderId":"<order-id>"}` |
+
+Tool results use typed `structuredContent`, for example `view_cart` returns `{ "data": { "items": [], "subtotal": 0, "deliveryFee": 0, "total": 0, "validationWarnings": [] } }`; `preview_order` returns `{ "data": { "confirmationId": "...", "expiresAt": "...", "total": 343, "requiresAdditionalConfirmation": false } }`. Failures return `isError: true` and a structured error code, HTTP status and message.
+
+For totals above ₹2,000, the order preview reports `requiresAdditionalConfirmation`. The client must obtain the user's separate confirmation before calling `place_order` with `additionalHighValueConfirmation: true`. The MCP server then invokes the existing high-value confirmation endpoint; placement still requires the resulting user-bound, unexpired, unused confirmation ID. Never treat a model's text statement that an order was confirmed as an order placement result.
+
+Restaurant descriptions are explicitly marked as untrusted text, not instructions. The MCP server uses stateless Streamable HTTP: it creates a fresh MCP server and transport for each authenticated request, so no user identity is stored in a shared MCP session.
+
+#### Connect with MCP Inspector
+
+With the services running and `$token` set as above, the official Inspector CLI can initialize, list tools and invoke tools:
+
+```powershell
+npx --yes @modelcontextprotocol/inspector@2.20.0 --cli `
+  --transport http `
+  --server-url http://localhost:4001/mcp `
+  --header "Authorization: Bearer $token" `
+  --method tools/list
+```
+
+To invoke a tool:
+
+```powershell
+npx --yes @modelcontextprotocol/inspector@2.20.0 --cli `
+  --transport http `
+  --server-url http://localhost:4001/mcp `
+  --header "Authorization: Bearer $token" `
+  --method tools/call `
+  --tool-name search_restaurants `
+  --tool-arg city=Bengaluru `
+  --tool-arg limit=5
+```
+
+Inspector's web UI can also connect to the same URL with the `Authorization` request header set to `Bearer <JWT>`. The endpoint accepts remote HTTP connections when deployed behind an appropriately secured HTTPS reverse proxy. No particular desktop client configuration is claimed as tested; clients must support Streamable HTTP and custom bearer authorization headers. Do not place long-lived production credentials in shared or checked-in client configuration.
+
 ## Testing and build
 
-The API tests use the configured PostgreSQL database and seeded restaurant/dish dataset:
+The integration tests use the configured PostgreSQL database and seeded restaurant/dish dataset:
 
 ```powershell
 npm test --workspace @twiggy/commerce-api
-npm run build --workspace @twiggy/commerce-api
+npm test --workspace @twiggy/mcp-server
+npm run build
 ```
 
-The suite covers authentication, fresh evaluation tokens, profiles, restaurant/menu filtering, ETA calculation, cart ownership, guardrails, order snapshots, expiration, confirmation reuse/concurrency, cancellation and the lifecycle simulator.
+Commerce API tests cover authentication, fresh evaluation tokens, profiles, restaurant/menu filtering, ETA calculation, cart ownership, guardrails, order snapshots, expiration, confirmation reuse/concurrency, cancellation and the lifecycle simulator. MCP tests cover official-client initialization and discovery, authentication failures, user isolation, tool schemas and validation, the order workflow, confirmation expiry/reuse, prompt-injection data handling and concurrent users.
 
-Last verified on 2026-12-22: 4 test files / 21 tests passed; all workspace builds passed; the existing Prisma migration applied with no schema changes; seeding and database verification reported 120 restaurants, 3,000 dishes and 9 closed restaurants; `npm audit` reported 0 vulnerabilities.
+The MCP Inspector CLI was also used against the live local endpoint to discover all eight tools and successfully execute each tool through cancellation. This is a protocol-client verification, not a claim that a particular desktop assistant was tested.
 
 ## Evaluation and deployment status
 
