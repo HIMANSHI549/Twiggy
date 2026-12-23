@@ -9,7 +9,7 @@ import { calculateDeliveryEta, parseCoordinates } from "../services/delivery-eta
 
 export const restaurantRouter = Router();
 
-const dietSchema = z.enum(["veg", "nonveg", "jain", "eggetarian"]);
+const dietSchema = z.enum(["veg", "vegan", "nonveg", "jain", "eggetarian"]);
 const listQuerySchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -89,6 +89,7 @@ function dishWhere(
 ): Prisma.DishWhereInput {
   const conditions: Prisma.DishWhereInput[] = [];
   if (diet === "veg") conditions.push({ vegType: "veg" });
+  if (diet === "vegan") conditions.push({ veganStatus: "VERIFIED_VEGAN" });
   if (diet === "jain") conditions.push({ vegType: "veg", jainFriendly: true });
   if (diet === "eggetarian") conditions.push({ vegType: { in: ["veg", "egg"] } });
   if (minPrice !== undefined || maxPrice !== undefined) {

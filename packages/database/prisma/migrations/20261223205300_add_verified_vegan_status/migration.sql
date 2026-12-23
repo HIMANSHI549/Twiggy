@@ -1,0 +1,9 @@
+-- CreateEnum
+CREATE TYPE "VeganStatus" AS ENUM ('VERIFIED_VEGAN', 'VERIFIED_NON_VEGAN', 'UNKNOWN');
+
+-- AlterEnum
+ALTER TYPE "Diet" ADD VALUE 'VEGAN';
+
+-- AlterTable
+ALTER TABLE "Dish"
+ADD COLUMN "veganStatus" "VeganStatus" NOT NULL DEFAULT 'UNKNOWN';
