@@ -9,9 +9,16 @@ datasource db {
 
 enum Diet {
   VEG
+  VEGAN
   NONVEG
   JAIN
   EGGETARIAN
+}
+
+enum VeganStatus {
+  VERIFIED_VEGAN
+  VERIFIED_NON_VEGAN
+  UNKNOWN
 }
 
 enum OrderStatus {
@@ -91,6 +98,7 @@ model Dish {
   name         String
   vegType      String
   jainFriendly Boolean
+  veganStatus  VeganStatus @default(UNKNOWN)
   spiceLevel   Int
   allergens    String[] @default([])
   price        Int

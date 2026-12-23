@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { OrderStatus, Prisma, prisma } from "@twiggy/database";
 import {
   assertBudget,
+  assertCartMatchesSnapshot,
   assertDishAllowed,
   type GuardrailProfile,
 } from "@twiggy/guardrails";
@@ -168,6 +169,7 @@ function assertSnapshotMatches(
     restaurantId: string;
     vegType: string;
     jainFriendly: boolean;
+    veganStatus: "VERIFIED_VEGAN" | "VERIFIED_NON_VEGAN" | "UNKNOWN";
     allergens: string[];
     restaurant: { id: string; isOpen: boolean };
   }>,
@@ -177,8 +179,11 @@ function assertSnapshotMatches(
   let currentSubtotal = 0;
   for (const item of snapshot.items) {
     const dish = dishesById.get(item.dishId);
-    if (!dish || dish.restaurantId !== snapshot.restaurantId) {
-      throw new HttpError(409, "ORDER_SNAPSHOT_STALE", "A menu item in this preview is no longer available.");
+    if (!dish) {
+      throw new HttpError(409, "DISH_UNAVAILABLE", "A dish in the preview is no longer available.");
+    }
+    if (dish.restaurantId !== snapshot.restaurantId) {
+      throw new HttpError(409, "ORDER_SNAPSHOT_STALE", "The restaurant for a previewed dish changed.");
     }
     if (dish.name !== item.name || dish.price !== item.unitPrice) {
       throw new HttpError(409, "ORDER_SNAPSHOT_STALE", "Menu prices or details changed. Preview the order again.");
@@ -231,11 +236,15 @@ export async function placeOrder(userId: string, confirmationId: string) {
         );
       }
 
-      const [profileRow, dishes] = await Promise.all([
+      const [profileRow, dishes, cart] = await Promise.all([
         tx.userProfile.findUnique({ where: { userId } }),
         tx.dish.findMany({
           where: { id: { in: snapshot.data.items.map((item) => item.dishId) } },
           include: { restaurant: { select: { id: true, isOpen: true } } },
+        }),
+        tx.cart.findUnique({
+          where: { userId },
+          include: { items: true },
         }),
       ]);
       if (!profileRow) throw new HttpError(409, "PROFILE_REQUIRED", "Complete a dietary profile before ordering.");
@@ -244,6 +253,10 @@ export async function placeOrder(userId: string, confirmationId: string) {
         allergens: profileRow.allergens,
         defaultBudget: profileRow.defaultBudget,
       };
+      assertCartMatchesSnapshot(
+        snapshot.data.items,
+        cart?.items ?? [],
+      );
       assertSnapshotMatches(snapshot.data, dishes, profile);
 
       const claimed = await tx.orderConfirmation.updateMany({
@@ -281,10 +294,6 @@ export async function placeOrder(userId: string, confirmationId: string) {
         include: { items: true, restaurant: { select: { id: true, name: true } } },
       });
 
-      const cart = await tx.cart.findUnique({
-        where: { userId },
-        include: { items: true },
-      });
       if (
         cart &&
         cart.items.length === snapshot.data.items.length &&

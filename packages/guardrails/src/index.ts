@@ -1,4 +1,5 @@
-export type DietPreference = "VEG" | "NONVEG" | "JAIN" | "EGGETARIAN";
+export type DietPreference = "VEG" | "VEGAN" | "NONVEG" | "JAIN" | "EGGETARIAN";
+export type VeganStatus = "VERIFIED_VEGAN" | "VERIFIED_NON_VEGAN" | "UNKNOWN";
 
 export interface GuardrailProfile {
   diet: DietPreference;
@@ -11,6 +12,7 @@ export interface GuardrailDish {
   name: string;
   vegType: string;
   jainFriendly: boolean;
+  veganStatus: VeganStatus;
   allergens: string[];
   price: number;
 }
@@ -25,11 +27,13 @@ export class GuardrailError extends Error {
     message: string,
     readonly code:
       | "DIETARY_RESTRICTION"
+      | "VEGAN_INFORMATION_UNVERIFIED"
       | "ALLERGEN"
       | "ALLERGEN_INFORMATION_MISSING"
       | "BUDGET_EXCEEDED"
       | "RESTAURANT_CLOSED"
-      | "DISH_UNAVAILABLE",
+      | "DISH_UNAVAILABLE"
+      | "CART_CHANGED_AFTER_PREVIEW",
   ) {
     super(message);
     this.name = "GuardrailError";
@@ -53,8 +57,24 @@ function normalizeAllergen(allergen: string): string {
 
 export function assertDishDietCompatible(
   profile: Pick<GuardrailProfile, "diet">,
-  dish: Pick<GuardrailDish, "name" | "vegType" | "jainFriendly">,
+  dish: Pick<GuardrailDish, "name" | "vegType" | "jainFriendly" | "veganStatus">,
 ): void {
+  if (profile.diet === "VEGAN") {
+    if (dish.veganStatus === "UNKNOWN") {
+      throw new GuardrailError(
+        `Vegan safety is unverified for ${dish.name}.`,
+        "VEGAN_INFORMATION_UNVERIFIED",
+      );
+    }
+    if (dish.veganStatus !== "VERIFIED_VEGAN") {
+      throw new GuardrailError(
+        `${dish.name} is verified as not vegan.`,
+        "DIETARY_RESTRICTION",
+      );
+    }
+    return;
+  }
+
   const type = dish.vegType.toLowerCase();
   const compatible =
     profile.diet === "NONVEG" ||
@@ -128,4 +148,33 @@ export function assertDishAllowed(
   assertRestaurantOpen(restaurant);
   assertDishDietCompatible(profile, dish);
   assertDishAllergenSafe(profile, dish);
+}
+
+export function assertCartMatchesSnapshot(
+  snapshotItems: ReadonlyArray<{ dishId: string; quantity: number }>,
+  cartItems: ReadonlyArray<{ dishId: string; quantity: number }>,
+): void {
+  if (snapshotItems.length !== cartItems.length) {
+    throw new GuardrailError(
+      "The cart changed after the order preview. Preview the order again.",
+      "CART_CHANGED_AFTER_PREVIEW",
+    );
+  }
+
+  const snapshotByDish = new Map(
+    snapshotItems.map((item) => [item.dishId, item.quantity]),
+  );
+  const cartByDish = new Map(cartItems.map((item) => [item.dishId, item.quantity]));
+  if (
+    snapshotByDish.size !== snapshotItems.length ||
+    cartByDish.size !== cartItems.length ||
+    snapshotItems.some((item) =>
+      cartByDish.get(item.dishId) !== snapshotByDish.get(item.dishId),
+    )
+  ) {
+    throw new GuardrailError(
+      "The cart changed after the order preview. Preview the order again.",
+      "CART_CHANGED_AFTER_PREVIEW",
+    );
+  }
 }

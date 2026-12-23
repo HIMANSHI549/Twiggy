@@ -12,7 +12,7 @@ import { HttpError } from "../errors.js";
 
 export const authRouter = Router();
 
-const dietValues = ["veg", "nonveg", "jain", "eggetarian"] as const;
+const dietValues = ["veg", "vegan", "nonveg", "jain", "eggetarian"] as const;
 const profileSchema = z.object({
   diet: z.enum(dietValues).default("veg"),
   allergens: z.array(z.string().trim().min(1).max(64)).max(30).default([]),
@@ -54,6 +54,7 @@ const updateProfileSchema = z.object({
 
 const dietMap = {
   veg: Diet.VEG,
+  vegan: Diet.VEGAN,
   nonveg: Diet.NONVEG,
   jain: Diet.JAIN,
   eggetarian: Diet.EGGETARIAN,

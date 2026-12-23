@@ -9,6 +9,7 @@ const bcryptRounds = 12;
 
 const dietMap: Record<string, Diet> = {
   veg: Diet.VEG,
+  vegan: Diet.VEGAN,
   nonveg: Diet.NONVEG,
   jain: Diet.JAIN,
   eggetarian: Diet.EGGETARIAN,
@@ -69,7 +70,7 @@ export async function loginUser(email: string, password: string) {
 }
 
 export async function createEvaluationUser(input: {
-  diet: "veg" | "jain" | "eggetarian" | "nonveg";
+  diet: "veg" | "vegan" | "jain" | "eggetarian" | "nonveg";
   allergens: string[];
   city: string;
   budget: number;

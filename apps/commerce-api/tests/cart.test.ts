@@ -92,6 +92,16 @@ describe("cart APIs and backend guardrails", () => {
       where: { allergens: { has: "peanut" }, restaurant: { isOpen: true } },
       select: { id: true },
     });
+
+    it("conservatively rejects vegan users when vegan safety is unknown", async () => {
+      const veganToken = await createUser({ diet: "vegan" });
+      const result = await request(app)
+        .post("/api/cart/items")
+        .set(auth(veganToken))
+        .send({ dishId: "D0001" });
+      expect(result.status).toBe(409);
+      expect(result.body.error.code).toBe("VEGAN_INFORMATION_UNVERIFIED");
+    });
     expect(peanutDish).not.toBeNull();
     const peanutToken = await createUser({ allergens: ["peanuts"] });
     expect((await request(app)

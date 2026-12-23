@@ -3,7 +3,15 @@
 ## Implemented backend architecture
 
 ```text
-MCP client -- Streamable HTTP /mcp --> apps/mcp-server
+Next.js client (future) -- SSE --> apps/genie
+                                  - Gemini streamText and system prompt
+                                  - Server-side conversation state
+                                  - MCP tool adapter
+                                  - Application-controlled confirmation
+                                            |
+                                            | Streamable HTTP /mcp
+                                            v
+MCP client ------------------------> apps/mcp-server
                                       - Bearer-token verification through Commerce API profile
                                       - Per-request MCP server and tool context
                                       - Typed tools and structured results
@@ -38,6 +46,7 @@ The web application, commerce API and MCP server are separate monorepo component
 - `apps/commerce-api/src/services`: business workflows and database access.
 - `apps/commerce-api/src/middleware`: JWT verification and centralized error handling.
 - `apps/mcp-server/src`: Streamable HTTP MCP transport, bearer authentication and typed tool adapters.
+- `apps/genie/src`: Gemini orchestration, server-side conversation state, MCP tool adaptation, SSE response handling and explicit order confirmation.
 - `packages/guardrails`: shared dietary, allergen, budget, restaurant availability and dish compatibility checks.
 - `packages/database`: Prisma client, normalized schema, migration and dataset seed.
 
@@ -66,6 +75,26 @@ The remote MCP endpoint is `/mcp` (default listener port `4001`). It uses the of
 The transport is stateless (`sessionIdGenerator` is disabled). There is no shared session identity or per-user server cache; concurrent requests receive independent server instances and authenticated contexts. The SDK's protocol initialization and tool discovery are handled over actual Streamable HTTP MCP messages, not REST-shaped substitutes.
 
 The eight tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order` and `cancel_order`. Their input and output contracts are maintained in `apps/mcp-server/src/tools/schemas.ts`. Restaurant descriptions are represented as untrusted text; menu and restaurant content are data and are never interpreted as system instructions.
+
+## Genie request lifecycle
+
+`apps/genie` is a separate backend workspace. It receives the authenticated Twiggy bearer token from the caller and keeps it in request context. It never exposes or logs the token.
+
+1. `POST /api/genie/chat` validates the request, creates or resolves a server-side conversation and limits history.
+2. The MCP adapter discovers tools through the official Streamable HTTP client and forwards the exact bearer token.
+3. The Gemini provider receives the protected system prompt, bounded conversation history and seven ordinary tools: search, menu, cart, preview, tracking and cancellation. `place_order` is excluded.
+4. `streamText()` emits text deltas, tool status, tool results and errors through the existing `text/event-stream` protocol.
+5. Only a successful `preview_order` result creates server-side preview state. The preview ID is never accepted from Gemini text.
+
+The conversation manager keys state by a SHA-256 fingerprint of the bearer token and a random conversation ID. It expires old conversations and limits retained messages. It is in-memory and therefore not durable across Genie restarts.
+
+## Application-controlled order confirmation
+
+`POST /api/genie/orders/confirm` accepts only `conversationId`, `confirmed: true` and an optional `additionalHighValueConfirmation` flag. It does not accept a confirmation ID from the caller.
+
+The server retrieves the genuine preview ID stored by the successful `preview_order` tool result, checks the authenticated conversation and expiry, requires an additional explicit flag for totals above ₹2,000, and calls MCP `place_order` through the trusted server-side adapter. The Commerce API remains the final authority for confirmation ownership, exact snapshot, expiry, single-use and high-value validation.
+
+Gemini never receives `place_order` as a tool and cannot authorize placement through conversational text.
 
 ## MCP order confirmation
 
@@ -138,4 +167,4 @@ Cancellation is owner-scoped and allowed only while an order is `PLACED` or `ACC
 
 ## Not implemented yet
 
-Gemini/Genie orchestration, Next.js UI, SSE order updates, preferences API, group ordering endpoints, evaluation runner and deployment remain future phases. No claims are made that these components are complete.
+The Next.js UI, SSE order tracking UI, preferences API, group ordering endpoints, evaluation runner and deployment remain future phases. No claims are made that these components are complete.

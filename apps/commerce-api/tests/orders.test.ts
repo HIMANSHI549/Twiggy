@@ -187,6 +187,119 @@ describe("order preview, confirmation, placement and tracking", () => {
     expect(preview.body.error.code).toBe("BUDGET_EXCEEDED");
   });
 
+  it("invalidates a preview when cart quantity or contents change", async () => {
+    const user = await createUser();
+    const preview = await createPreview(user.token);
+
+    await request(app)
+      .patch("/api/cart/items/D0001")
+      .set(auth(user.token))
+      .send({ quantity: 2 });
+    const quantityChange = await request(app)
+      .post("/api/orders")
+      .set(auth(user.token))
+      .send({ confirmationId: preview.confirmationId });
+    expect(quantityChange.status).toBe(409);
+    expect(quantityChange.body.error.code).toBe("CART_CHANGED_AFTER_PREVIEW");
+
+    const newPreview = await createPreview(user.token);
+    await request(app)
+      .delete("/api/cart/items/D0001")
+      .set(auth(user.token));
+    const replacementDish = await prisma.dish.findFirst({
+      where: { restaurantId: "R001", id: { not: "D0001" } },
+      select: { id: true },
+    });
+    expect(replacementDish).not.toBeNull();
+    await request(app)
+      .post("/api/cart/items")
+      .set(auth(user.token))
+      .send({ dishId: replacementDish!.id });
+    const dishChange = await request(app)
+      .post("/api/orders")
+      .set(auth(user.token))
+      .send({ confirmationId: newPreview.confirmationId });
+    expect(dishChange.status).toBe(409);
+    expect(dishChange.body.error.code).toBe("CART_CHANGED_AFTER_PREVIEW");
+  });
+
+  it("rejects a preview after dish price or restaurant changes", async () => {
+    const priceUser = await createUser();
+    const pricePreview = await createPreview(priceUser.token);
+    const originalDish = await prisma.dish.findUniqueOrThrow({
+      where: { id: "D0001" },
+      select: { price: true, restaurantId: true },
+    });
+
+    it("rejects a preview when the restaurant closes before placement", async () => {
+      const user = await createUser();
+      const preview = await createPreview(user.token);
+      const restaurant = await prisma.restaurant.findUniqueOrThrow({
+        where: { id: "R001" },
+        select: { isOpen: true },
+      });
+      try {
+        await prisma.restaurant.update({
+          where: { id: "R001" },
+          data: { isOpen: false },
+        });
+        const closed = await request(app)
+          .post("/api/orders")
+          .set(auth(user.token))
+          .send({ confirmationId: preview.confirmationId });
+        expect(closed.status).toBe(409);
+        expect(closed.body.error.code).toBe("RESTAURANT_CLOSED");
+      } finally {
+        await prisma.restaurant.update({
+          where: { id: "R001" },
+          data: { isOpen: restaurant.isOpen },
+        });
+      }
+    });
+    try {
+      await prisma.dish.update({
+        where: { id: "D0001" },
+        data: { price: { increment: 1 } },
+      });
+      const priceChange = await request(app)
+        .post("/api/orders")
+        .set(auth(priceUser.token))
+        .send({ confirmationId: pricePreview.confirmationId });
+      expect(priceChange.status).toBe(409);
+      expect(priceChange.body.error.code).toBe("ORDER_SNAPSHOT_STALE");
+    } finally {
+      await prisma.dish.update({
+        where: { id: "D0001" },
+        data: { price: originalDish.price },
+      });
+    }
+
+    const restaurantUser = await createUser();
+    const restaurantPreview = await createPreview(restaurantUser.token);
+    const otherRestaurant = await prisma.restaurant.findFirst({
+      where: { id: { not: "R001" } },
+      select: { id: true },
+    });
+    expect(otherRestaurant).not.toBeNull();
+    try {
+      await prisma.dish.update({
+        where: { id: "D0001" },
+        data: { restaurantId: otherRestaurant!.id },
+      });
+      const restaurantChange = await request(app)
+        .post("/api/orders")
+        .set(auth(restaurantUser.token))
+        .send({ confirmationId: restaurantPreview.confirmationId });
+      expect(restaurantChange.status).toBe(409);
+      expect(restaurantChange.body.error.code).toBe("ORDER_SNAPSHOT_STALE");
+    } finally {
+      await prisma.dish.update({
+        where: { id: "D0001" },
+        data: { restaurantId: originalDish.restaurantId },
+      });
+    }
+  });
+
   it("requires a separate confirmation before placing orders over ₹2,000", async () => {
     const user = await createUser();
     const expensiveDish = await prisma.dish.findFirst({

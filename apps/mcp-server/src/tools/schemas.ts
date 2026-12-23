@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-const dietSchema = z.enum(["veg", "nonveg", "jain", "eggetarian"]);
+const dietSchema = z.enum(["veg", "vegan", "nonveg", "jain", "eggetarian"]);
+const veganStatusSchema = z.enum(["VERIFIED_VEGAN", "VERIFIED_NON_VEGAN", "UNKNOWN"]);
 const coordinateFields = {
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
@@ -124,6 +125,7 @@ export const getMenuOutputSchema = z.object({
     price: z.number().int(),
     cuisine: z.string(),
     dietaryCategory: z.string(),
+    veganStatus: veganStatusSchema,
     spiceLevel: z.number().int(),
     allergens: z.array(z.string()),
     prepMinutes: z.number().int(),

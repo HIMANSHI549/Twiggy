@@ -13,8 +13,12 @@ Twiggy is a food-ordering platform foundation with a Node.js/TypeScript commerce
 - A second confirmation step for totals over ₹2,000.
 - Order tracking, cancellation and a deterministic order-status simulator.
 - An authenticated MCP server using the official TypeScript SDK and Streamable HTTP transport.
+- A Gemini-powered Genie backend using Vercel AI SDK 6.
+- MCP tool discovery and authenticated tool execution through the existing eight commerce tools.
+- Server-Sent Events streaming with text, tool status, tool results, safe errors and completion.
+- Server-side conversation context and application-controlled order confirmation.
 
-The Genie agent, web frontend, SSE tracking, advanced features, deployment and full 25-intent evaluation are not implemented yet.
+The Next.js web frontend, SSE order tracking UI, deployment and full 25-intent evaluation are not implemented yet.
 
 ## Technology
 
@@ -23,6 +27,7 @@ The Genie agent, web frontend, SSE tracking, advanced features, deployment and f
 - PostgreSQL 16, Prisma 6
 - bcryptjs password hashes and signed JWT access tokens
 - `@modelcontextprotocol/sdk` Streamable HTTP server
+- Vercel AI SDK 6 and `@ai-sdk/google`
 - Vitest and Supertest
 - Docker Compose for local PostgreSQL
 
@@ -31,6 +36,7 @@ The Genie agent, web frontend, SSE tracking, advanced features, deployment and f
 ```text
 apps/commerce-api/       Express API, services, routes and integration tests
 apps/mcp-server/         Authenticated Streamable HTTP MCP server and tool tests
+apps/genie/              Gemini/Genie backend, MCP adapter, SSE protocol and tests
 packages/database/       Prisma schema, migrations, client and dataset seed
 packages/guardrails/     Shared dietary, allergen, budget and availability checks
 packages/shared-types/   Reserved for shared API contracts
@@ -73,6 +79,21 @@ npm run dev --workspace @twiggy/commerce-api
 
 The API listens on port `4000` by default. `GET /health` returns `{"status":"ok"}`. To disable the lifecycle simulator locally, set `ORDER_SIMULATOR_ENABLED=false`; its default tick interval is 30 seconds.
 
+To run the Gemini-powered Genie backend, start the Commerce API and MCP server,
+then set `GEMINI_API_KEY` and start Genie:
+
+```powershell
+npm run dev --workspace @twiggy/commerce-api
+npm run dev --workspace @twiggy/mcp-server
+npm run dev --workspace @twiggy/genie
+```
+
+Genie listens on port `4002` by default. `POST /api/genie/chat` requires a
+Twiggy bearer token and returns the documented SSE event stream. `GET
+/api/genie/tools` exposes discovered MCP tool metadata. `POST
+/api/genie/orders/confirm` is the separate application-controlled order
+confirmation endpoint; Gemini never receives `place_order`.
+
 ## Environment
 
 See `.env.example`. The backend needs:
@@ -82,6 +103,9 @@ See `.env.example`. The backend needs:
 - Optional `JWT_EXPIRES_IN`, `CORS_ORIGINS`, `PORT`
 - Optional `ORDER_SIMULATOR_ENABLED` and `ORDER_SIMULATOR_INTERVAL_MS`
 - `COMMERCE_API_URL` and `MCP_PORT` for the MCP server (defaults: `http://localhost:4000` and `4001`)
+- `MCP_SERVER_URL` for Genie (default: `http://localhost:4001/mcp`)
+- `GEMINI_API_KEY` and optional `GEMINI_MODEL` (default: `gemini-2.5-flash`)
+- Optional `GENIE_PORT`, `GENIE_REQUEST_TIMEOUT_MS`, `GENIE_MAX_HISTORY_MESSAGES`, `GENIE_CONVERSATION_TTL_MS` and `MCP_REQUEST_TIMEOUT_MS`
 
 Never commit `.env` files or live credentials.
 
@@ -262,13 +286,16 @@ The integration tests use the configured PostgreSQL database and seeded restaura
 ```powershell
 npm test --workspace @twiggy/commerce-api
 npm test --workspace @twiggy/mcp-server
+npm test --workspace @twiggy/genie
 npm run build
 ```
 
 Commerce API tests cover authentication, fresh evaluation tokens, profiles, restaurant/menu filtering, ETA calculation, cart ownership, guardrails, order snapshots, expiration, confirmation reuse/concurrency, cancellation and the lifecycle simulator. MCP tests cover official-client initialization and discovery, authentication failures, user isolation, tool schemas and validation, the order workflow, confirmation expiry/reuse, prompt-injection data handling and concurrent users.
 
+Genie tests cover provider configuration, SSE streaming, MCP discovery and execution, authentication forwarding, Gemini failure mapping, conversation limits/isolation, prompt-injection defenses and application-controlled order confirmation. Gemini calls are mocked in automated tests.
+
 The MCP Inspector CLI was also used against the live local endpoint to discover all eight tools and successfully execute each tool through cancellation. This is a protocol-client verification, not a claim that a particular desktop assistant was tested.
 
 ## Evaluation and deployment status
 
-No sample-intent evaluation report or deployment URLs are claimed yet. Those belong to later project phases.
+No sample-intent evaluation report, production Gemini call or deployment URL is claimed yet. The Next.js frontend is intentionally not included because no `apps/web` workspace currently exists.
