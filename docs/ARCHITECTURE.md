@@ -1,9 +1,11 @@
 # Twiggy Architecture
 
-## Implemented backend architecture
+## Implemented architecture
 
 ```text
-Next.js client (future) -- SSE --> apps/genie
+Next.js frontend (apps/web) --> Commerce API / Genie API URLs
+                                  (server-only configuration)
+Next.js BFF (/api/genie/chat) -- SSE --> apps/genie
                                   - Gemini streamText and system prompt
                                   - Server-side conversation state
                                   - MCP tool adapter
@@ -47,6 +49,7 @@ The web application, commerce API and MCP server are separate monorepo component
 - `apps/commerce-api/src/middleware`: JWT verification and centralized error handling.
 - `apps/mcp-server/src`: Streamable HTTP MCP transport, bearer authentication and typed tool adapters.
 - `apps/genie/src`: Gemini orchestration, server-side conversation state, MCP tool adaptation, SSE response handling and explicit order confirmation.
+- `apps/web/src`: Next.js App Router foundation, responsive layout, reusable UI primitives, placeholder routes and typed server-side API client structure.
 - `packages/guardrails`: shared dietary, allergen, budget, restaurant availability and dish compatibility checks.
 - `packages/database`: Prisma client, normalized schema, migration and dataset seed.
 
@@ -258,6 +261,136 @@ Database-backed verification was completed with PostgreSQL 16.15 on
 disposable `twiggy_phase5_test` database. The existing `twiggy` development
 database was backed up before applying the pending vegan migration.
 
+## Frontend foundation
+
+`apps/web` is a Next.js App Router workspace using React, TypeScript, Tailwind CSS,
+Lucide React, React Hook Form, Zod and the Vercel AI SDK packages. It currently
+provides the homepage, restaurant discovery/details placeholders, login,
+registration, profile and Genie chat placeholders.
+
+The frontend uses server-only `COMMERCE_API_URL`, `GENIE_API_URL`,
+`WEB_ORIGIN` and session-cookie configuration. Browser code does not receive
+JWT secrets, Gemini API keys, database credentials or other server secrets.
+
+Phase 6 Step 2 adds a Backend-for-Frontend authentication layer. Next.js Route
+Handlers call the Commerce API, store the returned JWT in a Secure/HttpOnly/
+SameSite cookie, and forward the token server-side for authenticated profile
+requests. Browser JavaScript never receives the JWT. State-changing auth routes
+reject requests without a same-origin browser signal. The `/profile` server
+component derives identity from the authenticated session and redirects
+unauthenticated users to `/login`.
+
+The frontend AuthProvider checks session status, exposes loading/authenticated/
+unauthenticated state, refreshes after login/registration and clears the
+session on logout. Profile editing sends only backend-supported profile fields;
+name and email remain read-only. The Commerce API remains authoritative for
+authentication, user identity, profile persistence and guardrail decisions.
+
+## Restaurant discovery foundation
+
+Phase 6 Step 3 uses the existing public Commerce API restaurant routes:
+
+- `GET /api/restaurants` supports `page`, `limit`, `city`, `cuisine`, `diet`,
+  `maxPrice`, `minRating`, `isOpen`, `available`, coordinates and ETA filters.
+- `GET /api/restaurants/:id` returns the real restaurant record.
+- `GET /api/restaurants/:id/menu` supports `page`, `limit`, `diet`,
+  `minPrice`, `maxPrice`, `minRating` and coordinates. It returns the
+  restaurant availability, dishes, backend dietary metadata, allergen arrays,
+  vegan status, prices and `orderable` availability.
+
+The frontend server components call the typed server-only API client and validate
+responses with Zod. `/restaurants` uses URL query parameters for supported
+filters and pagination. The homepage cuisine search navigates to the same
+backend-supported cuisine filter. Restaurant detail pages fetch both the
+restaurant and menu. Dish categories are derived from the backend `vegType`
+field; no frontend-only safety classification is performed.
+
+Unknown vegan status is displayed as unknown. Empty allergen arrays are treated
+conservatively as unavailable allergen details rather than as a claim that the
+dish is allergen-free. Closed restaurants and unavailable dishes are shown
+explicitly. Cart actions were added in Phase 6 Step 5 and remain backed by the
+authenticated Commerce API.
+
+## Genie frontend streaming
+
+The frontend `/chat` page is protected by the server-side session. It uses a
+Next.js Route Handler at `/api/genie/chat` as a Backend-for-Frontend. The route
+validates the same-origin request, reads the HttpOnly session cookie, validates
+the backend chat request shape and forwards the exact bearer token to
+`POST /api/genie/chat`.
+
+The backend uses custom SSE events, not the default Vercel AI SDK stream
+protocol. The frontend therefore uses a small typed parser for:
+
+- `genie.message` status events (`ready`, `streaming`)
+- text deltas
+- tool-status started/failed events
+- tool-result events
+- safe error events
+- `genie.done` completion events
+
+The BFF preserves these event names and payload shapes. It removes
+`confirmationId` fields and UUID-like confirmation identifiers from browser-
+visible SSE data while preserving conversation IDs. The browser never receives
+the backend bearer token or internal service URL.
+
+The chat UI maintains in-memory message history and sends the complete bounded
+history with the active conversation ID. Genie conversation state remains
+in-memory on the backend and is not durable across Genie restarts. The backend
+still derives conversation ownership from the authenticated bearer token.
+
+Order confirmation is intentionally separate. The browser receives a preview
+summary, not a confirmation ID. The UI displays confirmation controls only after
+a successful `preview_order` tool result. Confirmation calls
+`/api/genie/confirm` with the conversation ID and explicit confirmation flag;
+the trusted backend retrieves the genuine server-stored preview ID and invokes
+the existing Commerce API confirmation flow. The browser never receives or
+generates `place_order` calls or confirmation IDs. A streamed assistant message
+is never treated as proof of placement; only the trusted confirmation endpoint
+response can display an order-placed result.
+
+## Cart and checkout
+
+The frontend cart state is backed by authenticated Commerce API routes:
+
+- `GET /api/cart`
+- `POST /api/cart/items`
+- `PATCH /api/cart/items/:dishId`
+- `DELETE /api/cart/items/:dishId`
+- `DELETE /api/cart`
+
+The browser sends only dish IDs and quantities. Prices, totals, restaurant
+ownership, dietary compatibility, allergen safety, availability and budget
+rules remain authoritative in the Commerce API.
+
+Checkout uses a dedicated server-side BFF state:
+
+1. `POST /api/checkout/preview` calls Commerce `POST /api/orders/preview`.
+2. The server retains the returned confirmation ID in a process-local map.
+3. An opaque random checkout token is stored in a Secure/HttpOnly/SameSite
+   cookie. The browser never receives the confirmation ID.
+4. `POST /api/checkout/confirm` validates the explicit confirmation request,
+   retrieves the server-side confirmation ID, enforces the separate high-value
+   confirmation requirement for orders over ₹2,000, calls the high-value
+   confirmation endpoint when required, then calls Commerce `POST /api/orders`.
+5. The response is validated and confirmation IDs are removed before returning
+   order details to the browser (including in `GET /api/orders` and
+   `POST /api/genie/confirm`).
+6. The server-side checkout entry and `twiggy_checkout` cookie are cleared on
+   successful placement, terminal confirmation errors and logout. Expired
+   entries are pruned automatically.
+
+The server-side checkout state is keyed by the authenticated bearer-token
+fingerprint and opaque checkout token. It is process-local and therefore not
+durable across frontend restarts. A restart requires a fresh preview. This is a
+deliberate limitation rather than browser-side confirmation-ID storage.
+
+The Commerce API remains the final authority for confirmation ownership,
+expiry, single-use enforcement, exact cart snapshot, current menu prices,
+availability and guardrails. The frontend only displays backend-calculated
+totals and trusted confirmation responses.
+
 ## Not implemented yet
 
-The Next.js UI, SSE order tracking UI, preferences API, group ordering endpoints, evaluation runner and deployment remain future phases. No claims are made that these components are complete.
+Voice features, group ordering, live order tracking, deployment and the full
+evaluation runner remain future phases.
