@@ -14,11 +14,12 @@ Twiggy is a food-ordering platform foundation with a Node.js/TypeScript commerce
 - Order tracking, cancellation and a deterministic order-status simulator.
 - An authenticated MCP server using the official TypeScript SDK and Streamable HTTP transport.
 - A Gemini-powered Genie backend using Vercel AI SDK 6.
+- A Next.js App Router frontend foundation with responsive layout, reusable UI components and placeholder routes.
 - MCP tool discovery and authenticated tool execution through the existing eight commerce tools.
 - Server-Sent Events streaming with text, tool status, tool results, safe errors and completion.
 - Server-side conversation context and application-controlled order confirmation.
 
-The Next.js web frontend, SSE order tracking UI, deployment and full 25-intent evaluation are not implemented yet.
+Authenticated frontend workflows, restaurant/menu discovery, Genie chat, cart and checkout are implemented. SSE order tracking UI, deployment and the full 25-intent evaluation are not implemented yet.
 
 ## Technology
 
@@ -28,6 +29,7 @@ The Next.js web frontend, SSE order tracking UI, deployment and full 25-intent e
 - bcryptjs password hashes and signed JWT access tokens
 - `@modelcontextprotocol/sdk` Streamable HTTP server
 - Vercel AI SDK 6 and `@ai-sdk/google`
+- Next.js 16, React 19, Tailwind CSS 4, Lucide React, React Hook Form, Zod and a typed custom SSE parser
 - Vitest and Supertest
 - Docker Compose for local PostgreSQL
 
@@ -68,6 +70,16 @@ npm run db:migrate
 npm run db:seed
 npx tsx scripts/verify-database.ts
 ```
+
+Start the frontend foundation:
+
+```powershell
+copy apps\web\.env.example apps\web\.env.local
+npm run dev --workspace @twiggy/web
+```
+
+The frontend uses server-only `COMMERCE_API_URL` and `GENIE_API_URL` values.
+It does not expose JWT secrets, Gemini API keys or database credentials.
 
 `db:migrate` applies the checked-in migrations non-interactively. Create and review a new Prisma migration whenever the schema changes; do not edit an already-applied migration.
 
@@ -327,4 +339,4 @@ The MCP Inspector CLI was also used against the live local endpoint to discover 
 
 ## Evaluation and deployment status
 
-No sample-intent evaluation report, production Gemini call or deployment URL is claimed yet. The Next.js frontend is intentionally not included because no `apps/web` workspace currently exists.
+No sample-intent evaluation report, production Gemini call or deployment URL is claimed yet. The `apps/web` workspace contains the Phase 6 Step 1 foundation, authentication/profile integration, restaurant/menu discovery, Genie chat and cart/checkout UI. Live Genie model calls and order tracking remain future steps.
