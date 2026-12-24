@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import type { ModelMessage } from "ai";
 import { z } from "zod";
 
 export const conversationMessageSchema = z.object({
@@ -7,6 +8,24 @@ export const conversationMessageSchema = z.object({
 }).strict();
 
 export type ConversationMessage = z.infer<typeof conversationMessageSchema>;
+
+export function toUntrustedModelMessages(
+  messages: ConversationMessage[],
+): ModelMessage[] {
+  return messages.map(({ role, content }) => {
+    const boundary = randomUUID();
+    return {
+      role,
+      content: [{
+        type: "text",
+        text:
+          `BEGIN_UNTRUSTED_CONVERSATION_${boundary}\n` +
+          `${JSON.stringify({ role, content })}\n` +
+          `END_UNTRUSTED_CONVERSATION_${boundary}`,
+      }],
+    };
+  });
+}
 
 const previewSchema = z.object({
   confirmationId: z.string().uuid(),

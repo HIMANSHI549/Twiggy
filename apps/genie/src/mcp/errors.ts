@@ -29,6 +29,20 @@ export function isTimeoutError(error: unknown): boolean {
   );
 }
 
+export function getMcpToolErrorCode(error: McpIntegrationError): string | undefined {
+  if (error.code !== "MCP_TOOL_ERROR") return undefined;
+  const cause = error.cause;
+  if (
+    typeof cause === "object" &&
+    cause !== null &&
+    "code" in cause &&
+    typeof cause.code === "string"
+  ) {
+    return cause.code;
+  }
+  return undefined;
+}
+
 function errorDetails(error: unknown, seen = new Set<unknown>()): string[] {
   if (error === null || error === undefined || seen.has(error)) return [];
   seen.add(error);

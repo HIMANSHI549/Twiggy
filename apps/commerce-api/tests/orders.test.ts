@@ -231,31 +231,6 @@ describe("order preview, confirmation, placement and tracking", () => {
       select: { price: true, restaurantId: true },
     });
 
-    it("rejects a preview when the restaurant closes before placement", async () => {
-      const user = await createUser();
-      const preview = await createPreview(user.token);
-      const restaurant = await prisma.restaurant.findUniqueOrThrow({
-        where: { id: "R001" },
-        select: { isOpen: true },
-      });
-      try {
-        await prisma.restaurant.update({
-          where: { id: "R001" },
-          data: { isOpen: false },
-        });
-        const closed = await request(app)
-          .post("/api/orders")
-          .set(auth(user.token))
-          .send({ confirmationId: preview.confirmationId });
-        expect(closed.status).toBe(409);
-        expect(closed.body.error.code).toBe("RESTAURANT_CLOSED");
-      } finally {
-        await prisma.restaurant.update({
-          where: { id: "R001" },
-          data: { isOpen: restaurant.isOpen },
-        });
-      }
-    });
     try {
       await prisma.dish.update({
         where: { id: "D0001" },
@@ -296,6 +271,32 @@ describe("order preview, confirmation, placement and tracking", () => {
       await prisma.dish.update({
         where: { id: "D0001" },
         data: { restaurantId: originalDish.restaurantId },
+      });
+    }
+  });
+
+  it("rejects a preview when the restaurant closes before placement", async () => {
+    const user = await createUser();
+    const preview = await createPreview(user.token);
+    const restaurant = await prisma.restaurant.findUniqueOrThrow({
+      where: { id: "R001" },
+      select: { isOpen: true },
+    });
+    try {
+      await prisma.restaurant.update({
+        where: { id: "R001" },
+        data: { isOpen: false },
+      });
+      const closed = await request(app)
+        .post("/api/orders")
+        .set(auth(user.token))
+        .send({ confirmationId: preview.confirmationId });
+      expect(closed.status).toBe(409);
+      expect(closed.body.error.code).toBe("RESTAURANT_CLOSED");
+    } finally {
+      await prisma.restaurant.update({
+        where: { id: "R001" },
+        data: { isOpen: restaurant.isOpen },
       });
     }
   });

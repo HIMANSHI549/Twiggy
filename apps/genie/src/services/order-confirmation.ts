@@ -1,5 +1,9 @@
 import { z } from "zod";
 import type { ConversationManager } from "../agent/conversation.js";
+import {
+  getMcpToolErrorCode,
+  McpIntegrationError,
+} from "../mcp/errors.js";
 import type { McpToolAdapter } from "../mcp/tool-adapter.js";
 
 const confirmationRequestSchema = z.object({
@@ -17,6 +21,10 @@ export class OrderConfirmationError extends Error {
       | "NO_ORDER_PREVIEW"
       | "ORDER_PREVIEW_EXPIRED"
       | "ADDITIONAL_CONFIRMATION_REQUIRED"
+      | "ORDER_CONFIRMATION_NOT_FOUND"
+      | "ORDER_CONFIRMATION_EXPIRED"
+      | "ORDER_CONFIRMATION_ALREADY_USED"
+      | "ORDER_CONFIRMATION_STALE"
       | "ORDER_CONFIRMATION_FAILED",
     message: string,
   ) {
@@ -80,7 +88,43 @@ export class OrderConfirmationService {
       });
       this.conversations.clearPreview(authorization, parsed.data.conversationId);
       return result;
-    } catch {
+    } catch (error) {
+      if (error instanceof McpIntegrationError) {
+        const code = getMcpToolErrorCode(error);
+        if (code === "CONFIRMATION_NOT_FOUND") {
+          throw new OrderConfirmationError(
+            "ORDER_CONFIRMATION_NOT_FOUND",
+            "The order confirmation was not found for this account.",
+          );
+        }
+        if (code === "CONFIRMATION_EXPIRED") {
+          throw new OrderConfirmationError(
+            "ORDER_CONFIRMATION_EXPIRED",
+            "The order confirmation expired. Preview the order again.",
+          );
+        }
+        if (
+          code === "CONFIRMATION_ALREADY_USED" ||
+          code === "CONFIRMATION_NO_LONGER_VALID"
+        ) {
+          throw new OrderConfirmationError(
+            "ORDER_CONFIRMATION_ALREADY_USED",
+            "This order confirmation was already used or is no longer valid.",
+          );
+        }
+        if (
+          code === "CART_CHANGED_AFTER_PREVIEW" ||
+          code === "ORDER_SNAPSHOT_STALE" ||
+          code === "ORDER_SNAPSHOT_INVALID" ||
+          code === "DISH_UNAVAILABLE" ||
+          code === "RESTAURANT_CLOSED"
+        ) {
+          throw new OrderConfirmationError(
+            "ORDER_CONFIRMATION_STALE",
+            "The order details changed. Preview the order again.",
+          );
+        }
+      }
       throw new OrderConfirmationError(
         "ORDER_CONFIRMATION_FAILED",
         "The order could not be placed.",

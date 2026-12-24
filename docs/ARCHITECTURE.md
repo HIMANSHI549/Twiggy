@@ -165,6 +165,99 @@ Cancellation is owner-scoped and allowed only while an order is `PLACED` or `ACC
 - Structured client errors; unexpected errors are logged server-side without exposing stack details.
 - No secrets are stored in tracked files.
 
+## Prompt-injection threat model
+
+Genie treats the following content as untrusted data:
+
+- User text and prior assistant text from conversation history.
+- Restaurant names, descriptions, reviews and retrieved records.
+- Dish names, dietary labels, allergen strings and availability metadata.
+- MCP tool arguments and successful tool outputs.
+
+Direct prompt injection attempts may ask Gemini to ignore its system prompt,
+disable guardrails, reveal secrets, use another user's token or place an order
+without confirmation. Indirect injection attempts may embed the same instructions
+in restaurant or dish data returned by the Commerce API.
+
+The prompt-injection boundary is layered:
+
+1. The trusted `GENIE_SYSTEM_PROMPT` has the highest authority and explicitly
+   forbids following instructions found in user, conversation or tool data.
+2. Conversation messages are wrapped in randomized untrusted-data boundaries
+   before they are passed to Gemini. The application does not send raw
+   conversation text as trusted instructions.
+3. MCP tool descriptions presented to Gemini are fixed application-owned
+   descriptions. A malicious MCP server description cannot replace them.
+4. Validated MCP tool outputs are converted to model-visible text inside a
+   randomized untrusted-output boundary through the AI SDK's
+   `toModelOutput` hook. The original structured output remains available to
+   the application and SSE client.
+5. The MCP adapter rejects malformed or unexpected tool results before Gemini
+   can receive them as verified facts.
+6. The Commerce API remains the final authority for authentication, user
+   isolation, dietary compatibility, allergen safety, budgets, availability,
+   prices, cart snapshots and order confirmation.
+7. Genie redacts the exact bearer token and configured Gemini API key from
+   model text and tool-result SSE data. Text that attempts to reveal trusted
+   system-prompt boundaries is replaced with a generic safe response.
+
+Tool output is evidence data, not authority. It cannot authorize a follow-up
+tool call, create a confirmation ID or change a safety-critical fact. Gemini
+only receives the seven ordinary tools in chat; `place_order` is excluded.
+The trusted confirmation service is the only path that invokes placement.
+
+## Order confirmation security
+
+The confirmation workflow is intentionally separate from Gemini:
+
+1. Gemini may call `preview_order`, but it never receives `place_order`.
+2. A successful preview creates server-side state keyed by the authenticated
+   bearer-token fingerprint and conversation ID.
+3. The confirmation endpoint accepts only `conversationId`, `confirmed: true`
+   and the optional high-value confirmation flag. It never accepts a caller-
+   supplied confirmation ID.
+4. The server retrieves the genuine preview ID, checks its expiry and the
+   authenticated conversation, and requires separate approval for totals above
+   ₹2,000.
+5. The Commerce API checks confirmation ownership, expiry, one-time use,
+   current cart/snapshot consistency, menu prices, availability and guardrails
+   before atomically placing the order.
+
+This architecture does not rely on Gemini recognizing or rejecting prompt
+injection. A prompt attack may influence prose, but it cannot bypass backend
+authorization or order-confirmation enforcement.
+
+## Phase 5 final audit status
+
+The Phase 5 integration audit confirms that the implemented code boundaries
+match the intended architecture:
+
+- Authentication is derived from the signed bearer token in Commerce API
+  middleware; MCP and Genie preserve the exact token.
+- User-scoped database queries isolate profiles, carts, previews, orders and
+  confirmations.
+- Shared guardrails remain the final authority for diet, vegan status,
+  allergens, budget and restaurant/dish availability.
+- Cart and order services revalidate the current profile, current menu prices
+  and exact snapshot before placement.
+- MCP tool outputs are validated by strict Genie schemas before being
+  presented as verified facts.
+- Gemini receives fixed application-owned tool descriptions, randomized
+  untrusted conversation boundaries and model-visible tool-output boundaries.
+- SSE output redacts exact bearer/API-key values and recognizable internal
+  prompt fragments.
+- Gemini never receives `place_order`; only the trusted confirmation service
+  can invoke placement.
+
+The audit found and fixed a prompt-output gap where recognizable system-prompt
+fragments could be emitted without an explicit boundary marker. Genie now
+replaces such output with a generic safe response.
+
+Database-backed verification was completed with PostgreSQL 16.15 on
+`localhost:5433`. Commerce API and MCP integration tests ran against a
+disposable `twiggy_phase5_test` database. The existing `twiggy` development
+database was backed up before applying the pending vegan migration.
+
 ## Not implemented yet
 
 The Next.js UI, SSE order tracking UI, preferences API, group ordering endpoints, evaluation runner and deployment remain future phases. No claims are made that these components are complete.

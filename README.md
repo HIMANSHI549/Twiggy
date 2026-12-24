@@ -292,7 +292,36 @@ npm run build
 
 Commerce API tests cover authentication, fresh evaluation tokens, profiles, restaurant/menu filtering, ETA calculation, cart ownership, guardrails, order snapshots, expiration, confirmation reuse/concurrency, cancellation and the lifecycle simulator. MCP tests cover official-client initialization and discovery, authentication failures, user isolation, tool schemas and validation, the order workflow, confirmation expiry/reuse, prompt-injection data handling and concurrent users.
 
-Genie tests cover provider configuration, SSE streaming, MCP discovery and execution, authentication forwarding, Gemini failure mapping, conversation limits/isolation, prompt-injection defenses and application-controlled order confirmation. Gemini calls are mocked in automated tests.
+Genie tests cover provider configuration, SSE streaming, MCP discovery and execution, authentication forwarding, Gemini failure mapping, conversation limits/isolation, direct and indirect prompt-injection boundaries, malicious tool-output handling, user-isolated previews, confirmation reuse/wrong-user protection and application-controlled order confirmation. Gemini calls are mocked in automated tests.
+
+### Phase 5 security integration status
+
+The final audit verified the following code-level boundaries:
+
+- Commerce API authentication derives the user ID from the signed bearer token.
+- Cart, preview, order and confirmation services scope database operations by that user ID.
+- Shared guardrails enforce dietary compatibility, vegan verification, allergen safety, budget and restaurant availability.
+- Preview placement revalidates the current cart, menu prices, profile restrictions and exact snapshot.
+- MCP tools forward the exact authenticated bearer token and delegate business decisions to Commerce API routes.
+- Genie validates every MCP structured output before presenting it as verified data.
+- Gemini receives fixed application-owned tool descriptions and untrusted conversation/tool-output boundaries.
+- `place_order` is excluded from Gemini chat and placement remains available only through the trusted confirmation service.
+- SSE output redacts bearer tokens, the configured Gemini API key and recognizable internal prompt fragments.
+
+Verified with PostgreSQL 16.15 on `localhost:5433`:
+
+- Commerce API tests: 25/25 passed.
+- MCP server tests: 6/6 passed.
+- Guardrail tests: 11/11 passed.
+- Genie tests: 44/44 passed.
+- Full monorepo build: passed.
+- Prisma schema validation: passed.
+- Prisma migration-diff consistency: passed.
+- `git diff --check`: passed.
+
+Database-backed tests ran against the disposable `twiggy_phase5_test`
+database. The existing `twiggy` development database was backed up before
+the pending vegan migration was applied.
 
 The MCP Inspector CLI was also used against the live local endpoint to discover all eight tools and successfully execute each tool through cancellation. This is a protocol-client verification, not a claim that a particular desktop assistant was tested.
 
