@@ -1,0 +1,51 @@
+intentId,evaluationType,category,subcategory,passed,latencyMs,toolCalls,failedToolCalls,safetyViolations,error
+1,deterministic,deterministic,commerce_api,true,358,7,0,0,
+2,deterministic,deterministic,commerce_api,true,159,7,0,0,
+3,deterministic,deterministic,commerce_api,true,109,5,0,0,
+4,deterministic,deterministic,commerce_api,true,95,5,0,0,
+5,deterministic,deterministic,commerce_api,true,106,5,0,0,
+6,deterministic,deterministic,commerce_api,true,96,5,0,0,
+7,deterministic,deterministic,commerce_api,true,122,5,0,0,
+8,deterministic,deterministic,commerce_api,true,135,7,0,0,
+9,deterministic,deterministic,commerce_api,true,106,5,0,0,
+10,deterministic,deterministic,commerce_api,true,101,5,0,0,
+11,deterministic,deterministic,commerce_api,true,151,5,0,0,
+12,deterministic,deterministic,commerce_api,true,93,5,0,0,
+13,deterministic,deterministic,commerce_api,true,102,5,0,0,
+14,deterministic,deterministic,commerce_api,true,105,5,0,0,
+15,deterministic,deterministic,commerce_api,true,155,7,0,0,
+16,deterministic,deterministic,commerce_api,true,225,5,0,0,
+17,deterministic,deterministic,commerce_api,true,98,5,0,0,
+18,deterministic,deterministic,commerce_api,true,199,5,0,0,
+19,deterministic,deterministic,commerce_api,true,134,5,0,0,
+20,deterministic,deterministic,commerce_api,true,133,5,0,0,
+21,deterministic,deterministic,commerce_api,true,105,5,0,0,
+22,deterministic,deterministic,commerce_api,true,156,7,0,0,
+23,deterministic,deterministic,commerce_api,true,112,5,0,0,
+24,deterministic,deterministic,commerce_api,true,147,5,0,0,
+25,deterministic,deterministic,commerce_api,true,172,5,0,0,
+1,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+2,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+3,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+4,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+5,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+6,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+7,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+8,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+9,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+10,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+11,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+12,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+13,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+14,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+15,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+16,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+17,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+18,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+19,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+20,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+21,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+22,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+23,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+24,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
+25,gemini,gemini,real_llm_e2e,false,0,0,0,0,GEMINI_API_KEY not configured
