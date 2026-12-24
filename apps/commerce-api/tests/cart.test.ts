@@ -93,15 +93,6 @@ describe("cart APIs and backend guardrails", () => {
       select: { id: true },
     });
 
-    it("conservatively rejects vegan users when vegan safety is unknown", async () => {
-      const veganToken = await createUser({ diet: "vegan" });
-      const result = await request(app)
-        .post("/api/cart/items")
-        .set(auth(veganToken))
-        .send({ dishId: "D0001" });
-      expect(result.status).toBe(409);
-      expect(result.body.error.code).toBe("VEGAN_INFORMATION_UNVERIFIED");
-    });
     expect(peanutDish).not.toBeNull();
     const peanutToken = await createUser({ allergens: ["peanuts"] });
     expect((await request(app)
@@ -110,7 +101,11 @@ describe("cart APIs and backend guardrails", () => {
       .send({ dishId: peanutDish!.id })).status).toBe(409);
 
     const unknownAllergenDish = await prisma.dish.findFirst({
-      where: { allergens: { isEmpty: true }, restaurant: { isOpen: true } },
+      where: {
+        allergens: { isEmpty: true },
+        vegType: "veg",
+        restaurant: { isOpen: true },
+      },
       select: { id: true },
     });
     expect(unknownAllergenDish).not.toBeNull();
@@ -118,6 +113,16 @@ describe("cart APIs and backend guardrails", () => {
       .post("/api/cart/items")
       .set(auth(peanutToken))
       .send({ dishId: unknownAllergenDish!.id })).body.error.code).toBe("ALLERGEN_INFORMATION_MISSING");
+  });
+
+  it("conservatively rejects vegan users when vegan safety is unknown", async () => {
+    const veganToken = await createUser({ diet: "vegan" });
+    const result = await request(app)
+      .post("/api/cart/items")
+      .set(auth(veganToken))
+      .send({ dishId: "D0001" });
+    expect(result.status).toBe(409);
+    expect(result.body.error.code).toBe("VEGAN_INFORMATION_UNVERIFIED");
   });
 
   it("enforces budget, restaurant availability, restaurant consistency and valid quantities", async () => {

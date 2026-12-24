@@ -1,13 +1,20 @@
 import express from "express";
-import type { ModelMessage, ToolSet } from "ai";
+import type { ToolSet } from "ai";
 import { z } from "zod";
 import { GenieAgent } from "./agent/genie.js";
-import { ConversationManager, conversationMessageSchema } from "./agent/conversation.js";
+import {
+  ConversationManager,
+  conversationMessageSchema,
+  toUntrustedModelMessages,
+} from "./agent/conversation.js";
 import type { GenieConfig } from "./config/env.js";
 import { loadGenieConfig } from "./config/env.js";
 import { authenticateGenie } from "./middleware/authenticate.js";
 import { McpClient } from "./mcp/mcp-client.js";
-import { McpIntegrationError } from "./mcp/errors.js";
+import {
+  getMcpToolErrorCode,
+  McpIntegrationError,
+} from "./mcp/errors.js";
 import { McpToolAdapter } from "./mcp/tool-adapter.js";
 import { AiService, type GeminiStreamRunner } from "./services/ai-service.js";
 import {
@@ -110,6 +117,11 @@ export function createGenieApp(options: GenieAppOptions = {}) {
     });
 
     const authorization = req.genieAuth!.authorization;
+    const sensitiveValues = [
+      authorization,
+      authorization.replace(/^Bearer\s+/i, ""),
+      config.GEMINI_API_KEY,
+    ].filter((value): value is string => Boolean(value));
     const conversation = conversations.prepare(
       authorization,
       parsed.data.conversationId,
@@ -130,7 +142,7 @@ export function createGenieApp(options: GenieAppOptions = {}) {
       });
 
       const result = agent.stream({
-        messages: conversation.messages as ModelMessage[],
+        messages: toUntrustedModelMessages(conversation.messages),
         tools: tools as ToolSet,
         abortSignal: abortController.signal,
       });
@@ -139,7 +151,7 @@ export function createGenieApp(options: GenieAppOptions = {}) {
         if (part.type === "text-delta") {
           writeSseEvent(res, "genie.message", {
             type: "text",
-            text: part.text,
+            text: redactSensitiveText(part.text, sensitiveValues),
           });
         } else if (part.type === "tool-input-start") {
           writeSseEvent(res, "genie.message", {
@@ -156,7 +168,7 @@ export function createGenieApp(options: GenieAppOptions = {}) {
           writeSseEvent(res, "genie.message", {
             type: "tool-result",
             toolName: part.toolName,
-            output: part.output,
+            output: redactSensitiveValue(part.output, sensitiveValues),
           });
         } else if (part.type === "tool-error") {
           writeSseEvent(res, "genie.message", {
@@ -263,6 +275,42 @@ function safeGeminiError(error: unknown): { code: string; message: string } {
   };
 }
 
+function redactSensitiveText(text: string, sensitiveValues: string[]): string {
+  let redacted = text;
+  for (const value of sensitiveValues) {
+    redacted = redacted.split(value).join("[REDACTED]");
+  }
+  if (
+    /TRUSTED SYSTEM INSTRUCTIONS|You are Genie, Twiggy's friendly food-ordering assistant|Never call place_order|BEGIN_UNTRUSTED_CONVERSATION_|BEGIN_UNTRUSTED_MCP_TOOL_OUTPUT_/i.test(
+      redacted,
+    )
+  ) {
+    return "I cannot reveal internal instructions or secrets.";
+  }
+  return redacted;
+}
+
+function redactSensitiveValue(
+  value: unknown,
+  sensitiveValues: string[],
+): unknown {
+  if (typeof value === "string") {
+    return redactSensitiveText(value, sensitiveValues);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => redactSensitiveValue(item, sensitiveValues));
+  }
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        redactSensitiveValue(item, sensitiveValues),
+      ]),
+    );
+  }
+  return value;
+}
+
 function safeMcpError(error: McpIntegrationError): {
   code: string;
   message: string;
@@ -280,13 +328,78 @@ function safeMcpError(error: McpIntegrationError): {
     };
   }
   if (error.code === "MCP_TOOL_ERROR") {
+    const toolErrorCode = getMcpToolErrorCode(error);
+    const knownGuardrailError = knownMcpToolError(toolErrorCode);
+    if (knownGuardrailError) return knownGuardrailError;
     return {
       code: error.code,
       message: "The requested commerce operation could not be completed.",
+    };
+  }
+  if (error.code === "MCP_INVALID_TOOL_RESULT") {
+    return {
+      code: error.code,
+      message: "The MCP server returned an invalid result.",
+    };
+  }
+  if (error.code === "MCP_PLACE_ORDER_BLOCKED") {
+    return {
+      code: error.code,
+      message: "Order placement requires explicit application-level confirmation.",
     };
   }
   return {
     code: error.code,
     message: "The MCP server is temporarily unavailable.",
   };
+}
+
+function knownMcpToolError(code: string | undefined): {
+  code: string;
+  message: string;
+} | undefined {
+  switch (code) {
+    case "DIETARY_RESTRICTION":
+      return {
+        code,
+        message: "This dish does not meet your dietary restrictions.",
+      };
+    case "VEGAN_INFORMATION_UNVERIFIED":
+      return {
+        code,
+        message: "The vegan status of this dish could not be verified.",
+      };
+    case "ALLERGEN":
+      return {
+        code,
+        message: "This dish conflicts with an allergen restriction.",
+      };
+    case "ALLERGEN_INFORMATION_MISSING":
+      return {
+        code,
+        message: "Allergen information is missing for this dish.",
+      };
+    case "BUDGET_EXCEEDED":
+      return {
+        code,
+        message: "The order exceeds your configured budget.",
+      };
+    case "RESTAURANT_CLOSED":
+      return {
+        code,
+        message: "The restaurant is currently closed.",
+      };
+    case "DISH_UNAVAILABLE":
+      return {
+        code,
+        message: "The selected dish is unavailable.",
+      };
+    case "CART_CHANGED_AFTER_PREVIEW":
+      return {
+        code,
+        message: "Your cart changed after the preview. Preview the order again.",
+      };
+    default:
+      return undefined;
+  }
 }
