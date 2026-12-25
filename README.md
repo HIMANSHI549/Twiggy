@@ -339,4 +339,4 @@ The MCP Inspector CLI was also used against the live local endpoint to discover 
 
 ## Evaluation and deployment status
 
-No sample-intent evaluation report, production Gemini call or deployment URL is claimed yet. The `apps/web` workspace contains the Phase 6 Step 1 foundation, authentication/profile integration, restaurant/menu discovery, Genie chat and cart/checkout UI. Live Genie model calls and order tracking remain future steps.
+```No sample-intent evaluation report, production Gemini call or deployment URL is claimed yet. The `apps/web` workspace contains the Phase 6 Step 1 foundation, authentication/profile integration, restaurant/menu discovery, Genie chat and cart/checkout UI. Live Genie model calls and order tracking remain future steps.```
