@@ -1,9 +1,27 @@
 import { spawn } from "node:child_process";
 import http from "node:http";
+import { createRequire } from "node:module";
+import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const names = ["commerce", "mcp", "genie"];
+const webDirectory = path.join(root, "apps/web");
+
+// Next owns the browser-facing API handlers. Direct API clients can still
+// reach Commerce and Genie through their original paths.
+function browserApiPath(pathname) {
+  if (!pathname.startsWith("/api/")) return false;
+  return [
+    /^auth\/(login|logout|profile|register|session)$/,
+    /^cart(\/items(\/[^/]+)?)?$/,
+    /^checkout\/(confirm|preview)$/,
+    /^genie\/(chat|confirm)$/,
+    /^groups(\/.*)?$/,
+    /^orders(\/[^/]+(\/track)?)?$/,
+    /^(preferences|weather)$/,
+  ].some((pattern) => pattern.test(pathname.slice(5)));
+}
 
 function probe(port) {
   return new Promise((resolve) => {
@@ -29,14 +47,11 @@ export function createGateway(ports) {
 
     const target = path === "/mcp" || path.startsWith("/mcp/")
       ? "mcp"
+      : browserApiPath(path) && !request.headers.authorization
+        ? "web"
       : path === "/api/genie" || path.startsWith("/api/genie/")
         ? "genie"
-        : path.startsWith("/api/") ? "commerce" : null;
-    if (!target) {
-      response.writeHead(404);
-      response.end();
-      return;
-    }
+        : path.startsWith("/api/") ? "commerce" : "web";
 
     const upstream = http.request({
       hostname: "127.0.0.1",
@@ -75,9 +90,10 @@ function main() {
     commerce: portValue(process.env.TWIGGY_COMMERCE_PORT, 4000),
     mcp: portValue(process.env.TWIGGY_MCP_PORT, 4001),
     genie: portValue(process.env.TWIGGY_GENIE_PORT, 4002),
+    web: portValue(process.env.TWIGGY_WEB_PORT, 3000),
   };
   const publicPort = portValue(process.env.PORT, 10000);
-  if (new Set([...Object.values(ports), publicPort]).size !== 4) {
+  if (new Set([...Object.values(ports), publicPort]).size !== 5) {
     throw new Error("Public and internal ports must be distinct.");
   }
 
@@ -109,9 +125,13 @@ function main() {
     mcp: "apps/mcp-server/src/server.ts",
     genie: "apps/genie/src/server.ts",
   };
-  for (const name of names) {
-    const child = spawn(process.execPath, ["--import", "tsx", entries[name]], {
-      cwd: root,
+  for (const name of [...names, "web"]) {
+    const require = createRequire(path.join(webDirectory, "package.json"));
+    const args = name === "web"
+      ? [require.resolve("next/dist/bin/next"), "start", "--hostname", "127.0.0.1", "--port", String(ports.web)]
+      : ["--import", "tsx", entries[name]];
+    const child = spawn(process.execPath, args, {
+      cwd: name === "web" ? webDirectory : root,
       stdio: "inherit",
       env: {
         ...process.env,
@@ -120,6 +140,7 @@ function main() {
         GENIE_PORT: String(ports.genie),
         TWIGGY_LISTEN_HOST: "127.0.0.1",
         COMMERCE_API_URL: "http://127.0.0.1:" + ports.commerce,
+        GENIE_API_URL: "http://127.0.0.1:" + ports.genie,
         MCP_SERVER_URL: "http://127.0.0.1:" + ports.mcp + "/mcp",
       },
     });
