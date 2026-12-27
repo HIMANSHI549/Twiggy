@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CancelOrderButton } from "@/components/orders/cancel-order-button";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Clock3, RefreshCw } from "lucide-react";
 import {
@@ -270,6 +271,10 @@ export function OrderTrackingView({
               {order.deliveryAddress}
             </p>
           </div>
+
+          {(order.status === "PLACED" || order.status === "ACCEPTED") ? (
+            <CancelOrderButton orderId={order.id} onCancelled={setOrder} />
+          ) : null}
 
           <div className="flex flex-col gap-2 border-t border-[#e0d1c4] pt-4">
             <Link href="/restaurants">

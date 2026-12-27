@@ -3,6 +3,11 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { commerceApiBaseUrl } from "../config.js";
 import {
+  getMcpCallRecords,
+  recordMcpCall,
+  safeToolResultSummary,
+} from "../mcp-instrumentation.js";
+import {
   addToCartInputSchema,
   cartOutputSchema,
   emptyInputSchema,
@@ -20,6 +25,7 @@ import {
 export interface AuthenticatedMcpContext {
   userId: string;
   authorization: string;
+  executionId?: string;
 }
 
 class CommerceToolError extends Error {
@@ -124,11 +130,47 @@ function toolFailure(error: unknown, toolName: string, userId: string): CallTool
 function registerToolCall<T extends Record<string, unknown>>(
   toolName: string,
   userId: string,
+  executionId: string | undefined,
   callback: () => Promise<T>,
 ): Promise<CallToolResult> {
+  const invocationTimeMs = Date.now();
   return callback()
-    .then(toolSuccess)
-    .catch((error: unknown) => toolFailure(error, toolName, userId));
+    .then((result) => {
+      const completionTimeMs = Date.now();
+      recordMcpCall({
+        toolName,
+        executionId,
+        invocationTimeMs,
+        completionTimeMs,
+        success: true,
+        safeResultSummary: safeToolResultSummary(toolName, result),
+      });
+      return toolSuccess(result);
+    })
+    .catch((error: unknown) => {
+      const completionTimeMs = Date.now();
+      const toolError =
+        error instanceof CommerceToolError
+          ? error
+          : new CommerceToolError("TOOL_EXECUTION_FAILED", 500, "The tool could not complete the request.");
+      recordMcpCall({
+        toolName,
+        executionId,
+        invocationTimeMs,
+        completionTimeMs,
+        success: false,
+        error: toolError.message,
+        errorCategory: toolError.code,
+      });
+      console.error("MCP tool failed", {
+        toolName,
+        userId,
+        executionId,
+        code: toolError.code,
+        status: toolError.status,
+      });
+      return toolFailure(error, toolName, userId);
+    });
 }
 
 const apiEnvelope = z.object({ data: z.unknown() });
@@ -145,7 +187,7 @@ export function registerTwiggyTools(server: McpServer, context: AuthenticatedMcp
       outputSchema: searchRestaurantsOutputSchema,
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    async (input) => registerToolCall("search_restaurants", context.userId, async () => {
+    async (input) => registerToolCall("search_restaurants", context.userId, context.executionId, async () => {
       const query = new URLSearchParams();
       for (const [key, value] of Object.entries(input)) {
         if (value !== undefined) query.set(key, String(value));
@@ -186,7 +228,7 @@ export function registerTwiggyTools(server: McpServer, context: AuthenticatedMcp
       outputSchema: getMenuOutputSchema,
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    async ({ restaurantId, ...filters }) => registerToolCall("get_menu", context.userId, async () => {
+    async ({ restaurantId, ...filters }) => registerToolCall("get_menu", context.userId, context.executionId, async () => {
       const query = new URLSearchParams();
       for (const [key, value] of Object.entries(filters)) {
         if (value !== undefined) query.set(key, String(value));
@@ -240,7 +282,7 @@ export function registerTwiggyTools(server: McpServer, context: AuthenticatedMcp
       outputSchema: z.object({ data: cartOutputSchema }),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     },
-    async (input) => registerToolCall("add_to_cart", context.userId, async () =>
+    async (input) => registerToolCall("add_to_cart", context.userId, context.executionId, async () =>
       z.object({ data: cartOutputSchema }).parse(
         await api.request("api/cart/items", "POST", input),
       ),
@@ -256,7 +298,7 @@ export function registerTwiggyTools(server: McpServer, context: AuthenticatedMcp
       outputSchema: z.object({ data: cartOutputSchema }),
       annotations: { readOnlyHint: true },
     },
-    async () => registerToolCall("view_cart", context.userId, async () =>
+    async () => registerToolCall("view_cart", context.userId, context.executionId, async () =>
       z.object({ data: cartOutputSchema }).parse(await api.request("api/cart", "GET")),
     ),
   );
@@ -270,7 +312,7 @@ export function registerTwiggyTools(server: McpServer, context: AuthenticatedMcp
       outputSchema: z.object({ data: previewOrderOutputSchema }),
       annotations: { readOnlyHint: false, destructiveHint: false },
     },
-    async () => registerToolCall("preview_order", context.userId, async () =>
+    async () => registerToolCall("preview_order", context.userId, context.executionId, async () =>
       z.object({ data: previewOrderOutputSchema }).parse(
         await api.request("api/orders/preview", "POST", {}),
       ),
@@ -287,7 +329,7 @@ export function registerTwiggyTools(server: McpServer, context: AuthenticatedMcp
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     },
     async ({ confirmationId, additionalHighValueConfirmation }) =>
-      registerToolCall("place_order", context.userId, async () => {
+      registerToolCall("place_order", context.userId, context.executionId, async () => {
         if (additionalHighValueConfirmation) {
           await api.request("api/orders/confirm-high-value", "POST", { confirmationId });
         }
@@ -307,7 +349,7 @@ export function registerTwiggyTools(server: McpServer, context: AuthenticatedMcp
       outputSchema: z.object({ data: orderOutputSchema }),
       annotations: { readOnlyHint: true },
     },
-    async ({ orderId }) => registerToolCall("track_order", context.userId, async () => {
+    async ({ orderId }) => registerToolCall("track_order", context.userId, context.executionId, async () => {
       const response = apiEnvelope.parse(
         await api.request(`api/orders/${encodeURIComponent(orderId)}/track`, "GET"),
       );
@@ -324,7 +366,7 @@ export function registerTwiggyTools(server: McpServer, context: AuthenticatedMcp
       outputSchema: z.object({ data: orderOutputSchema }),
       annotations: { readOnlyHint: false, destructiveHint: true },
     },
-    async ({ orderId }) => registerToolCall("cancel_order", context.userId, async () => {
+    async ({ orderId }) => registerToolCall("cancel_order", context.userId, context.executionId, async () => {
       const response = apiEnvelope.parse(
         await api.request(`api/orders/${encodeURIComponent(orderId)}`, "DELETE"),
       );

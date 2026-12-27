@@ -14,12 +14,12 @@ Twiggy is a food-ordering platform foundation with a Node.js/TypeScript commerce
 - Order tracking, cancellation and a deterministic order-status simulator.
 - An authenticated MCP server using the official TypeScript SDK and Streamable HTTP transport.
 - A Gemini-powered Genie backend using Vercel AI SDK 6.
-- A Next.js App Router frontend foundation with responsive layout, reusable UI components and placeholder routes.
+- A Next.js App Router frontend with discovery, chat, checkout, order tracking and group ordering.
 - MCP tool discovery and authenticated tool execution through the existing eight commerce tools.
 - Server-Sent Events streaming with text, tool status, tool results, safe errors and completion.
 - Server-side conversation context and application-controlled order confirmation.
 
-Authenticated frontend workflows, restaurant/menu discovery, Genie chat, cart and checkout are implemented. SSE order tracking UI, deployment and the full 25-intent evaluation are not implemented yet.
+Authenticated frontend workflows, restaurant discovery, Genie chat, checkout, polling-based order tracking and group ordering are implemented.
 
 ## Technology
 
@@ -41,7 +41,6 @@ apps/mcp-server/         Authenticated Streamable HTTP MCP server and tool tests
 apps/genie/              Gemini/Genie backend, MCP adapter, SSE protocol and tests
 packages/database/       Prisma schema, migrations, client and dataset seed
 packages/guardrails/     Shared dietary, allergen, budget and availability checks
-packages/shared-types/   Reserved for shared API contracts
 data/                    Import copies of supplied dataset files
 twiggy_genie_v1/         Original extracted dataset files
 docs/ARCHITECTURE.md     Implemented backend architecture and flows
@@ -49,20 +48,25 @@ docs/ARCHITECTURE.md     Implemented backend architecture and flows
 
 ## Local setup
 
-In PowerShell from the repository root:
+Prerequisites are Node.js 20.9 or newer, npm, and PostgreSQL 16. Docker with Compose is the simplest way to run PostgreSQL locally.
+
+From the repository root in PowerShell:
 
 ```powershell
 npm install
 Copy-Item .env.example .env
+Copy-Item apps/web/.env.example apps/web/.env.local
 ```
 
-Replace `JWT_SECRET` in `.env` with a random value of at least 32 characters. For example:
+Set `DATABASE_URL` to your PostgreSQL connection string and `JWT_SECRET` to a random value of at least 32 characters in the local root configuration. Set `GEMINI_API_KEY` if you intend to use live Genie responses. Keep local configuration private. The web template contains server-side service URLs and the web origin.
+
+Genie uses dotenv's configured path or its working directory. When starting workspace scripts, point dotenv to the root file in each backend terminal:
 
 ```powershell
-node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+$env:DOTENV_CONFIG_PATH = (Resolve-Path .env).Path
 ```
 
-Then start and initialize PostgreSQL:
+Start PostgreSQL and apply the checked-in migrations. Seed only a new database that needs the supplied dataset.
 
 ```powershell
 docker compose up -d postgres
@@ -71,56 +75,40 @@ npm run db:seed
 npx tsx scripts/verify-database.ts
 ```
 
-Start the frontend foundation:
+If using an existing PostgreSQL instance, skip Docker and configure the connection string for that instance. Do not seed an existing populated database without reviewing the seed behavior.
 
-```powershell
-copy apps\web\.env.example apps\web\.env.local
-npm run dev --workspace @twiggy/web
-```
-
-The frontend uses server-only `COMMERCE_API_URL` and `GENIE_API_URL` values.
-It does not expose JWT secrets, Gemini API keys or database credentials.
-
-`db:migrate` applies the checked-in migrations non-interactively. Create and review a new Prisma migration whenever the schema changes; do not edit an already-applied migration.
-
-Start the API:
-
-```powershell
-npm run dev --workspace @twiggy/commerce-api
-```
-
-The API listens on port `4000` by default. `GET /health` returns `{"status":"ok"}`. To disable the lifecycle simulator locally, set `ORDER_SIMULATOR_ENABLED=false`; its default tick interval is 30 seconds.
-
-To run the Gemini-powered Genie backend, start the Commerce API and MCP server,
-then set `GEMINI_API_KEY` and start Genie:
+Start each service in a separate terminal from the repository root. Set `DOTENV_CONFIG_PATH` in the backend terminals as shown above.
 
 ```powershell
 npm run dev --workspace @twiggy/commerce-api
 npm run dev --workspace @twiggy/mcp-server
 npm run dev --workspace @twiggy/genie
+npm run dev --workspace @twiggy/web
 ```
 
-Genie listens on port `4002` by default. `POST /api/genie/chat` requires a
-Twiggy bearer token and returns the documented SSE event stream. `GET
-/api/genie/tools` exposes discovered MCP tool metadata. `POST
-/api/genie/orders/confirm` is the separate application-controlled order
-confirmation endpoint; Gemini never receives `place_order`.
+Open http://localhost:3000. Commerce, MCP and Genie default to ports 4000, 4001 and 4002 respectively. Register a local account to use the frontend.
 
-## Environment
+### Configuration
 
-See `.env.example`. The backend needs:
+The root `.env.example` documents database, JWT, service and Genie settings. The web workspace uses `COMMERCE_API_URL`, `GENIE_API_URL`, `WEB_ORIGIN` and `SESSION_COOKIE_MAX_AGE_SECONDS`. Configure service URLs and the web origin when ports differ.
 
-- `DATABASE_URL`
-- `JWT_SECRET` (at least 32 characters; the example placeholder is intentionally rejected)
-- Optional `JWT_EXPIRES_IN`, `CORS_ORIGINS`, `PORT`
-- Optional `ORDER_SIMULATOR_ENABLED` and `ORDER_SIMULATOR_INTERVAL_MS`
-- `COMMERCE_API_URL` and `MCP_PORT` for the MCP server (defaults: `http://localhost:4000` and `4001`)
-- `MCP_SERVER_URL` for Genie (default: `http://localhost:4001/mcp`)
-- `GEMINI_API_KEY` and optional `GEMINI_MODEL` (default: `gemini-2.5-flash`)
-- Optional `GENIE_PORT`, `GENIE_REQUEST_TIMEOUT_MS`, `GENIE_MAX_HISTORY_MESSAGES`, `GENIE_CONVERSATION_TTL_MS` and `MCP_REQUEST_TIMEOUT_MS`
+Genie defaults to `gemini-3.5-flash-lite`. An explicit `GEMINI_MODEL` overrides the default. The Genie startup log reports the effective model name. Live Gemini requests may incur charges.
 
-Never commit `.env` files or live credentials.
+### Tests and build
 
+```powershell
+npm test
+npm run lint --workspace @twiggy/web
+npm run build
+```
+
+Some integration suites require PostgreSQL and seeded data. Point them at a dedicated disposable test database before running them. Do not run database-backed tests against a populated development database.
+
+For MCP Inspector connection steps, see [Connect with MCP Inspector](#connect-with-mcp-inspector) below.
+
+## AI usage disclosure
+
+Gemini powers the conversational Genie assistant through the Google provider in the AI SDK. AI-assisted development tools were used during development. No percentage of AI-generated code is claimed.
 ## API
 
 All JSON responses use rupee amounts as integer values. Validation errors return `400`; authentication errors return `401`; missing resources return `404`; guardrail and state conflicts return `409`.
@@ -152,7 +140,7 @@ Returns `201` with `{ "token": "...", "user": { "id": "...", "profile": { ... } 
 { "diet": "veg", "allergens": ["peanuts"], "city": "Jaipur", "budget": 500 }
 ```
 
-Returns `201` with exactly `{ "token": "..." }`. Diet values are `veg`, `jain`, `eggetarian` and `nonveg`.
+Returns `201` with exactly `{ "token": "..." }`. Diet values are `veg`, `vegan`, `jain`, `eggetarian` and `nonveg`.
 
 Use the token as `Authorization: Bearer <token>` for protected routes.
 
@@ -306,9 +294,9 @@ Commerce API tests cover authentication, fresh evaluation tokens, profiles, rest
 
 Genie tests cover provider configuration, SSE streaming, MCP discovery and execution, authentication forwarding, Gemini failure mapping, conversation limits/isolation, direct and indirect prompt-injection boundaries, malicious tool-output handling, user-isolated previews, confirmation reuse/wrong-user protection and application-controlled order confirmation. Gemini calls are mocked in automated tests.
 
-### Phase 5 security integration status
+### Historical Phase 5 verification
 
-The final audit verified the following code-level boundaries:
+The earlier Phase 5 audit recorded the following results:
 
 - Commerce API authentication derives the user ID from the signed bearer token.
 - Cart, preview, order and confirmation services scope database operations by that user ID.
@@ -339,4 +327,6 @@ The MCP Inspector CLI was also used against the live local endpoint to discover 
 
 ## Evaluation and deployment status
 
-No sample-intent evaluation report, production Gemini call or deployment URL is claimed yet. The `apps/web` workspace contains the Phase 6 Step 1 foundation, authentication/profile integration, restaurant/menu discovery, Genie chat and cart/checkout UI. Live Genie model calls and order tracking remain future steps.
+Prior evaluation reports are stored in `scripts/evaluate/results/`. These are historical results. The evaluator creates and removes temporary users; use a separate disposable database. Gemini calls require `--allow-gemini` and may incur charges.
+
+See [evaluation methodology](docs/EVALUATION.md), [local features](docs/LOCAL_FEATURES.md) and [deployment preparation](docs/DEPLOYMENT.md). No public deployment URL is established here.

@@ -49,7 +49,7 @@ The web application, commerce API and MCP server are separate monorepo component
 - `apps/commerce-api/src/middleware`: JWT verification and centralized error handling.
 - `apps/mcp-server/src`: Streamable HTTP MCP transport, bearer authentication and typed tool adapters.
 - `apps/genie/src`: Gemini orchestration, server-side conversation state, MCP tool adaptation, SSE response handling and explicit order confirmation.
-- `apps/web/src`: Next.js App Router foundation, responsive layout, reusable UI primitives, placeholder routes and typed server-side API client structure.
+- `apps/web/src`: Next.js App Router frontend, responsive layout, reusable UI components, application routes and typed server-side API client structure.
 - `packages/guardrails`: shared dietary, allergen, budget, restaurant availability and dish compatibility checks.
 - `packages/database`: Prisma client, normalized schema, migration and dataset seed.
 
@@ -111,7 +111,7 @@ For remote deployment, terminate HTTPS at a trusted reverse proxy and protect ac
 
 The Phase 1 normalized Prisma models remain in use: `User`, `UserProfile`, `Restaurant`, `Dish`, `Cart`, `CartItem`, `Order`, `OrderItem`, `OrderConfirmation`, `UserPreference`, `GroupOrder`, `GroupMember` and `GroupCartItem`. Phase 2 required no schema migration.
 
-`Cart.userId` is unique. Cart line items reference a menu dish and have a unique `(cartId, dishId)` pair. Orders and confirmations reference one user; order confirmation IDs and order confirmation references are unique. Group order structures are present in schema but group-order APIs are not part of this phase.
+`Cart.userId` is unique. Cart line items reference a menu dish and have a unique `(cartId, dishId)` pair. Orders and confirmations reference one user; order confirmation IDs and order confirmation references are unique. Group orders use the existing group, membership and cart-item models. The organizer previews the combined cart through the existing checkout flow.
 
 ## Restaurant search and ETA
 
@@ -264,9 +264,7 @@ database was backed up before applying the pending vegan migration.
 ## Frontend foundation
 
 `apps/web` is a Next.js App Router workspace using React, TypeScript, Tailwind CSS,
-Lucide React, React Hook Form, Zod and the Vercel AI SDK packages. It currently
-provides the homepage, restaurant discovery/details placeholders, login,
-registration, profile and Genie chat placeholders.
+Lucide React, React Hook Form, Zod and the Vercel AI SDK packages. It provides the homepage, restaurant discovery and menus, login, registration, profile, Genie chat, checkout, order tracking and groups.
 
 The frontend uses server-only `COMMERCE_API_URL`, `GENIE_API_URL`,
 `WEB_ORIGIN` and session-cookie configuration. Browser code does not receive
@@ -390,7 +388,14 @@ expiry, single-use enforcement, exact cart snapshot, current menu prices,
 availability and guardrails. The frontend only displays backend-calculated
 totals and trusted confirmation responses.
 
-## Not implemented yet
+## Group ordering and additional frontend features
 
-Voice features, group ordering, live order tracking, deployment and the full
-evaluation runner remain future phases.
+Group routes create and join restaurant groups, maintain member contributions and expose the shared cart. The organizer reviews the combined order through checkout. Commerce revalidates member dishes and budgets and the combined snapshot before placement. Group members can see the combined order status.
+
+Order tracking refreshes through polling. Browser voice input, optional Open-Meteo cuisine suggestions and saved food preferences are available in the frontend. Voice support depends on the browser.
+
+See [deployment preparation](DEPLOYMENT.md) and [local features](LOCAL_FEATURES.md) for operational limitations.
+
+## Runtime model and evaluation
+
+Genie defaults to `gemini-3.5-flash-lite`. A configured `GEMINI_MODEL` overrides this default, and the startup log reports the effective model. The evaluation-only budget guard is described in [evaluation methodology](EVALUATION.md). It does not limit normal application traffic.

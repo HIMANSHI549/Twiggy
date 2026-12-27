@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 const links = [
   { href: "/restaurants", label: "Restaurants" },
   { href: "/chat", label: "Ask Genie" },
+  { href: "/groups", label: "Groups" },
 ];
 
 export function Navbar() {

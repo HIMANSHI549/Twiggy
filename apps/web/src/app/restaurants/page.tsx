@@ -6,6 +6,7 @@ import {
   DiscoveryError,
 } from "@/components/restaurants/discovery-state";
 import { RestaurantFilters } from "@/components/restaurants/restaurant-filters";
+import { WeatherRecommendations } from "@/components/restaurants/weather-recommendations";
 import { RestaurantGrid } from "@/components/restaurants/restaurant-grid";
 import { RestaurantPagination } from "@/components/restaurants/pagination";
 import { fetchRestaurants } from "@/lib/restaurant-data";
@@ -84,6 +85,7 @@ export default async function RestaurantsPage({
           Some filter values were invalid and were reset.
         </p>
       ) : null}
+      <WeatherRecommendations initialCity={search.city} />
       <div className="mt-12">
         <RestaurantFilters initial={search} />
         <div className="mt-8">

@@ -11,7 +11,8 @@ export const metadata: Metadata = {
 
 export const instant = false;
 
-export default async function CheckoutRoute() {
+export default async function CheckoutRoute({ searchParams }: { searchParams: Promise<{ group?: string }> }) {
+  const { group } = await searchParams;
   const user = await getSession();
   if (!user) redirect("/login");
   return (
@@ -22,7 +23,7 @@ export default async function CheckoutRoute() {
         description="The order preview and confirmation are generated and validated by the trusted backend."
       />
       <div className="mt-12">
-        <CheckoutPage />
+        <CheckoutPage key={group ?? "personal"} groupId={group} />
       </div>
     </PageContainer>
   );

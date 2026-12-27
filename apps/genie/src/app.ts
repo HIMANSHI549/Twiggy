@@ -1,5 +1,6 @@
 import express from "express";
-import type { ToolSet } from "ai";
+import { randomUUID } from "node:crypto";
+import type { LanguageModelUsage, ToolSet } from "ai";
 import { z } from "zod";
 import { GenieAgent } from "./agent/genie.js";
 import {
@@ -41,9 +42,7 @@ function writeSseEvent(
 ): void {
   res.write(`event: ${event}\n`);
   res.write(`data: ${JSON.stringify(data)}\n\n`);
-}
-
-export function createGenieApp(options: GenieAppOptions = {}) {
+}export function createGenieApp(options: GenieAppOptions = {}) {
   const config = options.config ?? loadGenieConfig();
   const aiService = options.aiService ?? new AiService(config);
   const mcpClient = options.mcpClient ?? new McpClient({
@@ -111,12 +110,15 @@ export function createGenieApp(options: GenieAppOptions = {}) {
     res.setHeader("X-Accel-Buffering", "no");
     res.flushHeaders();
 
+    const authorization = req.genieAuth!.authorization;
+    const executionId = req.headers["x-execution-id"] as string | undefined;
+
     writeSseEvent(res, "genie.message", {
       type: "status",
       status: "ready",
+      executionId,
     });
 
-    const authorization = req.genieAuth!.authorization;
     const sensitiveValues = [
       authorization,
       authorization.replace(/^Bearer\s+/i, ""),
@@ -128,19 +130,41 @@ export function createGenieApp(options: GenieAppOptions = {}) {
       parsed.data.messages,
     );
     const abortController = new AbortController();
-    req.on("close", () => abortController.abort());
+    const requestId = randomUUID();
+    const onResponseClose = () => {
+      if (!res.writableFinished) abortController.abort();
+    };
+    res.on("close", onResponseClose);
+    console.info("Genie chat received", { requestId });
+
+    let finishReason: string | undefined;
+    let rawFinishReason: string | undefined;
+    let providerResponseId: string | undefined;
+    let providerModelId: string | undefined;
+    let tokenUsage: LanguageModelUsage | undefined;
+    let errorEmitted = false;
+    let sawText = false;
 
     try {
       const adapter = new McpToolAdapter(mcpClient);
       const tools = await adapter.createAiTools(authorization, {
         excludePlaceOrder: true,
+        executionId,
       });
       writeSseEvent(res, "genie.message", {
         type: "status",
         status: "streaming",
         conversationId: conversation.conversationId,
+        executionId,
       });
 
+      writeSseEvent(res, "genie.message", {
+        type: "gemini-request-started",
+        model: config.GEMINI_MODEL,
+        executionId,
+      });
+
+      console.info("Genie provider stream starting", { requestId });
       const result = agent.stream({
         messages: toUntrustedModelMessages(conversation.messages),
         tools: tools as ToolSet,
@@ -149,15 +173,27 @@ export function createGenieApp(options: GenieAppOptions = {}) {
 
       for await (const part of result.fullStream) {
         if (part.type === "text-delta") {
+          if (part.text.trim()) sawText = true;
           writeSseEvent(res, "genie.message", {
             type: "text",
             text: redactSensitiveText(part.text, sensitiveValues),
+            executionId,
           });
-        } else if (part.type === "tool-input-start") {
+        } else if (part.type === "tool-call") {
           writeSseEvent(res, "genie.message", {
             type: "tool-status",
             status: "started",
             toolName: part.toolName,
+            toolCallId: part.toolCallId,
+            executionId,
+          });
+        } else if (part.type === "tool-input-start") {
+          writeSseEvent(res, "genie.message", {
+            type: "tool-status",
+            status: "input-start",
+            toolName: part.toolName,
+            toolCallId: part.id,
+            executionId,
           });
         } else if (part.type === "tool-result") {
           conversations.recordPreview(
@@ -168,37 +204,89 @@ export function createGenieApp(options: GenieAppOptions = {}) {
           writeSseEvent(res, "genie.message", {
             type: "tool-result",
             toolName: part.toolName,
+            toolCallId: part.toolCallId,
             output: redactSensitiveValue(part.output, sensitiveValues),
+            executionId,
           });
         } else if (part.type === "tool-error") {
           writeSseEvent(res, "genie.message", {
             type: "tool-status",
             status: "failed",
             toolName: part.toolName,
+            toolCallId: part.toolCallId,
+            error: String(part.error),
+            executionId,
           });
         } else if (part.type === "error") {
           const safeError = safeGeminiError(part.error);
+          logGeminiFailure(part.error, safeError.code);
+          errorEmitted = true;
           writeSseEvent(res, "genie.message", {
             type: "error",
             code: safeError.code,
             message: safeError.message,
+            executionId,
           });
+        } else if (part.type === "finish-step") {
+          finishReason = part.finishReason;
+          rawFinishReason = part.rawFinishReason;
+          providerResponseId = part.response.id;
+          providerModelId = part.response.modelId;
+          tokenUsage = part.usage;
+        } else if (part.type === "finish") {
+          finishReason = part.finishReason ?? finishReason;
+          tokenUsage = part.totalUsage ?? tokenUsage;
+        } else if (part.type === "start-step") {
+          // LanguageModelRequestMetadata carries no stable message id in this
+          // SDK version; do not fabricate a correlation identifier here.
         }
       }
+
+      if (!errorEmitted && !sawText) {
+        errorEmitted = true;
+        writeSseEvent(res, "genie.message", {
+          type: "error",
+          code: "GEMINI_EMPTY_RESPONSE",
+          message: "Genie returned no reply. Check the activity and cart before retrying.",
+          executionId,
+        });
+      }
+
+      writeSseEvent(res, "genie.message", {
+        type: "gemini-response-received",
+        finishReason,
+        rawFinishReason,
+        providerResponseId,
+        modelId: providerModelId,
+        usage: tokenUsage,
+        executionId,
+      });
     } catch (error) {
+      errorEmitted = true;
       const safeError =
         error instanceof McpIntegrationError
           ? safeMcpError(error)
           : safeGeminiError(error);
+      if (!(error instanceof McpIntegrationError)) logGeminiFailure(error, safeError.code);
       writeSseEvent(res, "genie.message", {
         type: "error",
         code: safeError.code,
         message: safeError.message,
+        executionId,
       });
     } finally {
+      res.off("close", onResponseClose);
+      console.info("Genie stream finished", { requestId, status: errorEmitted ? "error" : "completed", sawText });
       writeSseEvent(res, "genie.done", {
         type: "done",
+        status: errorEmitted ? "error" : "completed",
         conversationId: conversation.conversationId,
+        executionId,
+        finishReason,
+        rawFinishReason,
+        providerResponseId,
+        modelId: providerModelId,
+        usage: tokenUsage,
       });
       res.end();
     }
@@ -241,6 +329,16 @@ export function createGenieApp(options: GenieAppOptions = {}) {
   });
 
   return app;
+}
+
+function logGeminiFailure(error: unknown, code: string): void {
+  const status = typeof error === "object" && error !== null && "statusCode" in error
+    ? error.statusCode : undefined;
+  console.warn("Genie provider failure", {
+    code,
+    ...(typeof status === "number" && Number.isInteger(status) && status >= 100 && status <= 599
+      ? { statusCode: status } : {}),
+  });
 }
 
 function safeGeminiError(error: unknown): { code: string; message: string } {

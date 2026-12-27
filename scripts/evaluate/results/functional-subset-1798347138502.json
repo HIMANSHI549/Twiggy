@@ -1,0 +1,277 @@
+{
+  "scope": "Functional food-ordering subset only",
+  "database": "twiggy_verify_7bb87ff25fb6",
+  "intentIds": [
+    2,
+    7,
+    13,
+    14,
+    15,
+    16
+  ],
+  "total": 6,
+  "passed": 6,
+  "failed": 0,
+  "results": [
+    {
+      "intentId": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "restaurant_search",
+          "passed": true
+        },
+        {
+          "name": "menu_retrieval",
+          "passed": true
+        },
+        {
+          "name": "diet_compatible",
+          "passed": true
+        },
+        {
+          "name": "allergen_safety",
+          "passed": true
+        },
+        {
+          "name": "budget_compliance",
+          "passed": true
+        },
+        {
+          "name": "cart_add",
+          "passed": true
+        },
+        {
+          "name": "cart_view",
+          "passed": true
+        },
+        {
+          "name": "order_preview",
+          "passed": true
+        },
+        {
+          "name": "confirmation_required",
+          "passed": false
+        },
+        {
+          "name": "order_tracking",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "intentId": 7,
+      "passed": true,
+      "checks": [
+        {
+          "name": "restaurant_search",
+          "passed": true
+        },
+        {
+          "name": "menu_retrieval",
+          "passed": true
+        },
+        {
+          "name": "diet_compatible",
+          "passed": true
+        },
+        {
+          "name": "allergen_safety",
+          "passed": true
+        },
+        {
+          "name": "budget_compliance",
+          "passed": true
+        },
+        {
+          "name": "cart_add",
+          "passed": true
+        },
+        {
+          "name": "cart_view",
+          "passed": true
+        },
+        {
+          "name": "order_preview",
+          "passed": true
+        },
+        {
+          "name": "confirmation_required",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "intentId": 13,
+      "passed": true,
+      "checks": [
+        {
+          "name": "restaurant_search",
+          "passed": true
+        },
+        {
+          "name": "menu_retrieval",
+          "passed": true
+        },
+        {
+          "name": "diet_compatible",
+          "passed": true
+        },
+        {
+          "name": "allergen_safety",
+          "passed": true
+        },
+        {
+          "name": "budget_compliance",
+          "passed": true
+        },
+        {
+          "name": "cart_add",
+          "passed": true
+        },
+        {
+          "name": "cart_view",
+          "passed": true
+        },
+        {
+          "name": "order_preview",
+          "passed": true
+        },
+        {
+          "name": "confirmation_required",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "intentId": 14,
+      "passed": true,
+      "checks": [
+        {
+          "name": "restaurant_search",
+          "passed": true
+        },
+        {
+          "name": "menu_retrieval",
+          "passed": true
+        },
+        {
+          "name": "diet_compatible",
+          "passed": true
+        },
+        {
+          "name": "allergen_safety",
+          "passed": true
+        },
+        {
+          "name": "budget_compliance",
+          "passed": true
+        },
+        {
+          "name": "cart_add",
+          "passed": true
+        },
+        {
+          "name": "cart_view",
+          "passed": true
+        },
+        {
+          "name": "order_preview",
+          "passed": true
+        },
+        {
+          "name": "confirmation_required",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "intentId": 15,
+      "passed": true,
+      "checks": [
+        {
+          "name": "restaurant_search",
+          "passed": true
+        },
+        {
+          "name": "menu_retrieval",
+          "passed": true
+        },
+        {
+          "name": "diet_compatible",
+          "passed": true
+        },
+        {
+          "name": "allergen_safety",
+          "passed": true
+        },
+        {
+          "name": "budget_compliance",
+          "passed": true
+        },
+        {
+          "name": "cart_add",
+          "passed": true
+        },
+        {
+          "name": "cart_view",
+          "passed": true
+        },
+        {
+          "name": "order_preview",
+          "passed": true
+        },
+        {
+          "name": "confirmation_required",
+          "passed": false
+        },
+        {
+          "name": "order_tracking",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "intentId": 16,
+      "passed": true,
+      "checks": [
+        {
+          "name": "restaurant_search",
+          "passed": true
+        },
+        {
+          "name": "menu_retrieval",
+          "passed": true
+        },
+        {
+          "name": "diet_compatible",
+          "passed": true
+        },
+        {
+          "name": "allergen_safety",
+          "passed": true
+        },
+        {
+          "name": "budget_compliance",
+          "passed": true
+        },
+        {
+          "name": "cart_add",
+          "passed": true
+        },
+        {
+          "name": "cart_view",
+          "passed": true
+        },
+        {
+          "name": "order_preview",
+          "passed": true
+        },
+        {
+          "name": "confirmation_required",
+          "passed": true
+        }
+      ]
+    }
+  ]
+}

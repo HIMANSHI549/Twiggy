@@ -31,6 +31,7 @@ export class GuardrailError extends Error {
       | "ALLERGEN"
       | "ALLERGEN_INFORMATION_MISSING"
       | "BUDGET_EXCEEDED"
+      | "INVALID_BUDGET"
       | "RESTAURANT_CLOSED"
       | "DISH_UNAVAILABLE"
       | "CART_CHANGED_AFTER_PREVIEW",
@@ -40,19 +41,33 @@ export class GuardrailError extends Error {
   }
 }
 
-const allergenAliases: Record<string, string> = {
-  peanuts: "peanut",
-  "tree nuts": "tree_nut",
-  treenut: "tree_nut",
-  "tree nut": "tree_nut",
-  shellfishes: "shellfish",
-};
+// Map common ingredient labels to the categories used by the menu dataset.
+// Broad matches intentionally err on the side of excluding a dish.
+const allergenAliases = new Map<string, string>([
+  ...["peanut", "peanuts", "groundnut", "groundnuts"].map(x => [x, "peanut"] as const),
+  ...["dairy", "milk", "milk_products", "casein", "whey", "butter", "cream", "cheese", "yogurt", "yoghurt", "paneer", "ghee", "lactose"].map(x => [x, "dairy"] as const),
+  ...["soy", "soya", "soybean", "soybeans", "soya_bean"].map(x => [x, "soy"] as const),
+  ...["tree_nut", "tree_nuts", "treenut", "treenuts", "almond", "almonds", "cashew", "cashews", "walnut", "walnuts", "pistachio", "pistachios", "hazelnut", "hazelnuts", "pecan", "pecans", "macadamia", "brazil_nut"].map(x => [x, "tree_nut"] as const),
+  ...["shellfish", "shellfishes", "shrimp", "shrimps", "prawn", "prawns", "crab", "lobster", "mussel", "mussels"].map(x => [x, "shellfish"] as const),
+  ...["egg", "eggs"].map(x => [x, "egg"] as const),
+  ...["gluten", "wheat"].map(x => [x, "gluten"] as const),
+]);
 
 function normalizeAllergen(allergen: string): string {
-  const normalized = allergen.trim().toLowerCase().replace(/[-\s]+/g, "_");
-  return allergenAliases[normalized.replace(/_/g, " ")] ??
-    allergenAliases[normalized] ??
-    normalized;
+  const normalized = allergen.trim().toLowerCase()
+    .replace(/^(?:may contain(?: traces of)?|contains|trace amounts of)[\s:]+/i, "")
+    .replace(/[-\s]+/g, "_");
+  return allergenAliases.get(normalized) ?? normalized;
+}
+
+function allergenLabels(labels: string[]): string[] {
+  return labels.flatMap(label => label.split(/[,;|]|\s+and\s+/i)).map(label => label.trim());
+}
+
+function isUnknownAllergenLabel(label: string): boolean {
+  const value = normalizeAllergen(label);
+  return value === "" ||
+    /^(?:unknown|unverified|unspecified|not_(?:specified|provided|available|disclosed)|n\/a|none_known|may_contain)(?:_|$)/.test(value);
 }
 
 export function assertDishDietCompatible(
@@ -102,8 +117,15 @@ export function assertDishAllergenSafe(
     );
   }
 
-  const declaredAllergens = new Set(dish.allergens.map(normalizeAllergen));
-  const conflict = profile.allergens.find((allergen) =>
+  const labels = allergenLabels(dish.allergens);
+  if (labels.length === 0 || labels.some(isUnknownAllergenLabel)) {
+    throw new GuardrailError(
+      `Allergen information is insufficient to verify ${dish.name}.`,
+      "ALLERGEN_INFORMATION_MISSING",
+    );
+  }
+  const declaredAllergens = new Set(labels.map(normalizeAllergen));
+  const conflict = allergenLabels(profile.allergens).find((allergen) =>
     declaredAllergens.has(normalizeAllergen(allergen)),
   );
   if (conflict) {
@@ -132,6 +154,10 @@ export function assertBudget(
   profile: Pick<GuardrailProfile, "defaultBudget">,
   total: number,
 ): void {
+  if (!Number.isSafeInteger(total) || total < 0 ||
+      (profile.defaultBudget !== null && (!Number.isSafeInteger(profile.defaultBudget) || profile.defaultBudget < 0))) {
+    throw new GuardrailError("The order total or budget is invalid.", "INVALID_BUDGET");
+  }
   if (profile.defaultBudget !== null && total > profile.defaultBudget) {
     throw new GuardrailError(
       `The order total exceeds the user's budget of ₹${profile.defaultBudget}.`,

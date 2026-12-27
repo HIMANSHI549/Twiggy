@@ -1,26 +1,24 @@
 # Twiggy web
 
-Next.js App Router frontend for the Twiggy food-ordering application (Phase 6 Steps 1–5).
+Next.js App Router frontend for restaurant discovery, profiles, cart and checkout, Genie chat, tracking and group ordering.
 
 ## Local development
 
+From the repository root, follow the [setup instructions](../../README.md#local-setup) and start Commerce, MCP and Genie. Copy the web template only when creating a new local configuration:
+
 ```powershell
-copy .env.example .env.local
-npm run dev
+Copy-Item apps/web/.env.example apps/web/.env.local
+npm run dev --workspace @twiggy/web
 ```
 
-The application uses server-only `COMMERCE_API_URL`, `GENIE_API_URL`,
-`WEB_ORIGIN` and `SESSION_COOKIE_MAX_AGE_SECONDS` variables. Do not add JWT
-secrets, Gemini API keys or database credentials to browser-exposed variables.
+Open http://localhost:3000. The web server uses `COMMERCE_API_URL`, `GENIE_API_URL`, `WEB_ORIGIN` and `SESSION_COOKIE_MAX_AGE_SECONDS`. Keep backend credentials in server-side configuration.
 
-## Scripts
+## Checks
 
-- `npm run dev` starts the Next.js development server.
-- `npm run build` creates a production build.
-- `npm run lint` runs ESLint.
-- `npm test` runs the Vitest unit and component test suite.
+```powershell
+npm test --workspace @twiggy/web
+npm run lint --workspace @twiggy/web
+npm run build --workspace @twiggy/web
+```
 
-Implemented routes include the homepage, restaurant discovery and menu details,
-authentication and profile management, Genie SSE chat, cart, checkout preview
-and two-step high-value confirmation, and basic order history. Live SSE order
-tracking UI remains a future step.
+Voice input depends on browser speech recognition and microphone permission. Weather suggestions require access to Open-Meteo.

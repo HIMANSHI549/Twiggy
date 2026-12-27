@@ -9,6 +9,7 @@ import {
 import { z } from "zod";
 import { HttpError } from "../errors.js";
 import { getCartForOrder } from "./cart.js";
+import { getGroupOrderForCheckout } from "./group-orders.js";
 import { calculateDeliveryEta } from "./delivery-eta.js";
 
 const confirmationLifetimeMs = 10 * 60 * 1000;
@@ -23,6 +24,10 @@ const snapshotSchema = z.object({
   total: z.number().int().nonnegative(),
   requiresAdditionalConfirmation: z.boolean(),
   additionalConfirmationAt: z.string().datetime().nullable(),
+  group: z.object({
+    id: z.string(),
+    contributions: z.array(z.object({ ownerUserId: z.string(), dishId: z.string(), quantity: z.number().int().positive() })),
+  }).optional(),
   items: z.array(z.object({
     dishId: z.string(),
     name: z.string(),
@@ -47,9 +52,12 @@ const snapshotSchema = z.object({
 
 type OrderSnapshot = z.infer<typeof snapshotSchema>;
 
-export async function previewOrder(userId: string) {
+export async function previewOrder(userId: string, groupOrderId?: string) {
   return prisma.$transaction(async (tx) => {
-    const { cart, profile, restaurant, subtotal } = await getCartForOrder(tx, userId);
+    const checkout = groupOrderId
+      ? await getGroupOrderForCheckout(tx, userId, groupOrderId)
+      : await getCartForOrder(tx, userId);
+    const { cart, profile, restaurant, subtotal } = checkout;
     const deliveryAddress = profile.deliveryAddress ?? profile.city;
     if (!deliveryAddress) {
       throw new HttpError(
@@ -67,6 +75,7 @@ export async function previewOrder(userId: string) {
       lineTotal: item.dish.price * item.quantity,
     }));
     const snapshot: OrderSnapshot = {
+      ...("group" in checkout ? { group: checkout.group } : {}),
       restaurantId: restaurant.id,
       restaurantName: restaurant.name,
       deliveryAddress,
@@ -173,7 +182,7 @@ function assertSnapshotMatches(
     allergens: string[];
     restaurant: { id: string; isOpen: boolean };
   }>,
-  profile: GuardrailProfile,
+  profile: GuardrailProfile | null,
 ) {
   const dishesById = new Map(dishes.map((dish) => [dish.id, dish]));
   let currentSubtotal = 0;
@@ -188,10 +197,10 @@ function assertSnapshotMatches(
     if (dish.name !== item.name || dish.price !== item.unitPrice) {
       throw new HttpError(409, "ORDER_SNAPSHOT_STALE", "Menu prices or details changed. Preview the order again.");
     }
-    assertDishAllowed(profile, dish, dish.restaurant);
+    if (profile) assertDishAllowed(profile, dish, dish.restaurant);
     currentSubtotal += dish.price * item.quantity;
   }
-  assertBudget(profile, currentSubtotal);
+  if (profile) assertBudget(profile, currentSubtotal);
   if (
     snapshot.subtotal !== currentSubtotal ||
     snapshot.total !== currentSubtotal + snapshot.deliveryFee ||
@@ -253,11 +262,17 @@ export async function placeOrder(userId: string, confirmationId: string) {
         allergens: profileRow.allergens,
         defaultBudget: profileRow.defaultBudget,
       };
-      assertCartMatchesSnapshot(
-        snapshot.data.items,
-        cart?.items ?? [],
-      );
-      assertSnapshotMatches(snapshot.data, dishes, profile);
+      if (snapshot.data.group) {
+        const group = await getGroupOrderForCheckout(tx, userId, snapshot.data.group.id);
+        if (group.group.contributions.length !== snapshot.data.group.contributions.length || group.group.contributions.some((item, index) => { const saved = snapshot.data.group!.contributions[index]; return item.ownerUserId !== saved.ownerUserId || item.dishId !== saved.dishId || item.quantity !== saved.quantity; })) {
+          throw new HttpError(409, "GROUP_CHANGED", "The shared cart changed. Preview it again.");
+        }
+        assertCartMatchesSnapshot(snapshot.data.items, group.cart.items);
+        assertSnapshotMatches(snapshot.data, dishes, null);
+      } else {
+        assertCartMatchesSnapshot(snapshot.data.items, cart?.items ?? []);
+        assertSnapshotMatches(snapshot.data, dishes, profile);
+      }
 
       const claimed = await tx.orderConfirmation.updateMany({
         where: {
@@ -294,8 +309,11 @@ export async function placeOrder(userId: string, confirmationId: string) {
         include: { items: true, restaurant: { select: { id: true, name: true } } },
       });
 
+      if (snapshot.data.group) {
+        await tx.groupOrder.update({ where: { id: snapshot.data.group.id }, data: { status: "PLACED" } });
+      }
       if (
-        cart &&
+        !snapshot.data.group && cart &&
         cart.items.length === snapshot.data.items.length &&
         snapshot.data.items.every((item) =>
           cart.items.some((cartItem) => cartItem.dishId === item.dishId && cartItem.quantity === item.quantity),

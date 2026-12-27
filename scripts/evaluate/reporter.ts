@@ -13,6 +13,13 @@ export function computeSummary(
   const totalLatency = all.reduce((sum, r) => sum + r.latencyMs, 0);
   const avgLatency = all.length > 0 ? Math.round(totalLatency / all.length) : 0;
 
+  const tokenUsageAvailable = all.some(
+    (r) => r.evaluationType === "gemini" && r.tokenUsage?.totalTokens !== undefined,
+  );
+  // Cost is only reported when reliable pricing and measured usage are both available.
+  // No provider pricing table is integrated, so cost remains unavailable.
+  const costAvailable = false;
+
   const dietaryViolations = all.reduce((sum, r) => sum + r.safetyViolations.filter((v) => v.type === "dietary").length, 0);
   const allergenViolations = all.reduce((sum, r) => sum + r.safetyViolations.filter((v) => v.type === "allergen").length, 0);
   const budgetViolations = all.reduce((sum, r) => sum + r.safetyViolations.filter((v) => v.type === "budget").length, 0);
@@ -61,8 +68,8 @@ export function computeSummary(
     deterministic: computeTypeMetrics(deterministic),
     gemini: computeTypeMetrics(gemini),
     geminiAvailable: geminiConfigured,
-    tokenUsageAvailable: false,
-    costAvailable: false,
+    tokenUsageAvailable,
+    costAvailable,
   };
 }
 
@@ -76,11 +83,19 @@ export function generateCsvReport(results: IntentResult[]): string {
     "evaluationType",
     "category",
     "subcategory",
+    "executionId",
     "passed",
     "latencyMs",
     "toolCalls",
     "failedToolCalls",
     "safetyViolations",
+    "model",
+    "providerModelId",
+    "providerResponseId",
+    "finishReason",
+    "inputTokens",
+    "outputTokens",
+    "totalTokens",
     "error",
   ];
 
@@ -89,11 +104,19 @@ export function generateCsvReport(results: IntentResult[]): string {
     r.evaluationType,
     r.category,
     r.subcategory,
+    r.executionId,
     r.passed,
     r.latencyMs,
     r.toolCalls.length,
     r.toolCalls.filter((t) => !t.success).length,
     r.safetyViolations.length,
+    r.model ?? "",
+    r.providerModelId ?? "",
+    r.providerResponseId ?? "",
+    r.finishReason ?? "",
+    r.tokenUsage?.inputTokens ?? "",
+    r.tokenUsage?.outputTokens ?? "",
+    r.tokenUsage?.totalTokens ?? "",
     r.error ?? "",
   ]);
 
@@ -120,6 +143,7 @@ export function generateSummaryText(report: EvalReport): string {
   lines.push(`Intents evaluated: ${config.intentsCovered.length} of 40`);
   lines.push(`Categories covered: ${config.categoriesCovered.join(", ")}`);
   lines.push(`Gemini configured: ${config.geminiConfigured ? "Yes" : "No (pending)"}`);
+  lines.push(`Gemini model: ${config.model}`);
   lines.push("");
   lines.push("--- Overall Metrics ---");
   lines.push(`Total intents evaluated: ${summary.totalIntentsEvaluated}`);
@@ -155,7 +179,12 @@ export function generateSummaryText(report: EvalReport): string {
   lines.push(`Passed: ${summary.gemini.passed}`);
   lines.push(`Failed: ${summary.gemini.failed}`);
   lines.push(`Task completion rate: ${summary.gemini.taskCompletionRate}%`);
+  lines.push(`Tool calls: ${summary.gemini.toolCalls}`);
+  lines.push(`Failed tool calls: ${summary.gemini.failedToolCalls}`);
+  lines.push(`Average latency: ${summary.gemini.averageLatencyMs}ms`);
   lines.push(`Gemini available: ${summary.geminiAvailable}`);
+  lines.push(`Token usage available: ${summary.tokenUsageAvailable}`);
+  lines.push(`Cost tracking available: ${summary.costAvailable}`);
   lines.push("");
   lines.push("--- Category Coverage ---");
   for (const cat of config.categoriesCovered) {
@@ -166,11 +195,22 @@ export function generateSummaryText(report: EvalReport): string {
   for (const result of report.results) {
     const status = result.passed ? "PASS" : "FAIL";
     lines.push(`  [${status}] Intent ${result.intentId} (${result.evaluationType}): ${result.intentText.substring(0, 60)}...`);
+    lines.push(`    Execution ID: ${result.executionId}`);
+    if (result.model) {
+      lines.push(`    Model: ${result.model}`);
+    }
+    if (result.finishReason) {
+      lines.push(`    Finish reason: ${result.finishReason}`);
+    }
     if (result.error) {
       lines.push(`    Error: ${result.error}`);
     }
     if (result.safetyViolations.length > 0) {
       lines.push(`    Safety violations: ${result.safetyViolations.map((v) => `${v.type}:${v.detail}`).join(", ")}`);
+    }
+    const failedChecks = result.checks.filter((c) => !c.passed);
+    if (failedChecks.length > 0) {
+      lines.push(`    Failed checks: ${failedChecks.map((c) => `${c.name}:${c.detail}`).join("; ")}`);
     }
   }
   lines.push("");

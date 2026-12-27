@@ -24,6 +24,7 @@ export interface McpToolAdapterOptions {
 
 export interface CreateAiToolsOptions {
   excludePlaceOrder?: boolean;
+  executionId?: string;
 }
 
 const trustedToolDescriptions: Record<string, string> = {
@@ -74,15 +75,16 @@ export class McpToolAdapter {
       .filter((tool) => !(options.excludePlaceOrder && tool.name === "place_order"))
       .map((tool) => [
         tool.name,
-        this.createAiTool(authorization, tool),
+        this.createAiTool(authorization, tool, options.executionId),
       ]));
   }
 
   async callTool(
     authorization: string,
     request: McpToolCall,
+    executionId?: string,
   ): Promise<unknown> {
-    const result = await this.client.callTool(authorization, request);
+    const result = await this.client.callTool(authorization, request, executionId);
     if (result.isError) {
       const error = this.readMcpError(result);
       throw new McpIntegrationError(
@@ -119,6 +121,7 @@ export class McpToolAdapter {
   private createAiTool(
     authorization: string,
     tool: GenieMcpTool,
+    executionId?: string,
   ): Tool {
     const validator = this.ajv.compile(tool.inputSchema);
     return dynamicTool({
@@ -150,7 +153,7 @@ export class McpToolAdapter {
         return this.callTool(authorization, {
           name: tool.name,
           arguments: input as Record<string, unknown>,
-        });
+        }, executionId);
       },
       toModelOutput: ({ output }) => ({
         type: "text",

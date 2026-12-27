@@ -21,7 +21,12 @@ export async function POST(request: Request) {
         { status: 401 },
       );
     }
-    const preview = await createCheckoutPreview();
+    const body: unknown = await request.json().catch(() => ({}));
+    const groupId = typeof body === "object" && body !== null && "groupOrderId" in body ? body.groupOrderId : undefined;
+    if (groupId !== undefined && (typeof groupId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(groupId))) {
+      return NextResponse.json({ error: { message: "Invalid group reference." } }, { status: 400 });
+    }
+    const preview = await createCheckoutPreview(typeof groupId === "string" ? groupId : undefined);
     return NextResponse.json({ data: preview });
   } catch (error) {
     return apiErrorResponse(error);

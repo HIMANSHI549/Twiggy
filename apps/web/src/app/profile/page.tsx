@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth-server";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeading } from "@/components/layout/page-heading";
 import { ProfileForm } from "@/components/profile/profile-form";
+import { FoodPreferences } from "@/components/profile/food-preferences";
 
 export const metadata: Metadata = {
   title: "Profile",
@@ -25,6 +26,7 @@ export default async function ProfilePage() {
       <div className="mt-12 max-w-3xl rounded-[2rem] border border-[#e5dacd] bg-white p-7 shadow-[0_18px_55px_rgba(84,54,35,0.09)] sm:p-9">
         <ProfileForm user={user} />
       </div>
+      <FoodPreferences />
     </PageContainer>
   );
 }

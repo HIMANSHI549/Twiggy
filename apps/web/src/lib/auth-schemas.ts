@@ -15,8 +15,14 @@ export const registerSchema = z.object({
   path: ["confirmPassword"],
 });
 
+export const dietPreferenceSchema = z.enum(["veg", "vegan", "nonveg", "jain", "eggetarian"]);
+
+export function normalizeDietPreference(value: string) {
+  return dietPreferenceSchema.parse(value.toLowerCase());
+}
+
 export const profileSchema = z.object({
-  diet: z.enum(["veg", "vegan", "nonveg", "jain", "eggetarian"]),
+  diet: dietPreferenceSchema,
   allergens: z.array(
     z.string().trim().min(1).max(64),
   ).max(30),

@@ -20,7 +20,12 @@ export interface ToolCallRecord {
   name: string;
   success: boolean;
   error?: string;
+  errorCategory?: string;
   latencyMs?: number;
+  executionId?: string;
+  invocationTimeMs?: number;
+  completionTimeMs?: number;
+  safeResultSummary?: unknown;
 }
 
 export interface SafetyViolation {
@@ -34,6 +39,7 @@ export interface IntentResult {
   category: string;
   subcategory: string;
   evaluationType: "deterministic" | "gemini";
+  executionId: string;
   expected: Record<string, unknown>;
   actual: Record<string, unknown>;
   passed: boolean;
@@ -41,9 +47,19 @@ export interface IntentResult {
   toolCalls: ToolCallRecord[];
   latencyMs: number;
   safetyViolations: SafetyViolation[];
-  error?: string;
-  tokenUsage?: { inputTokens?: number; outputTokens?: number; totalTokens?: number };
-  estimatedCostUsd?: number;
+    error?: string;
+    model?: string;
+    providerModelId?: string;
+    finishReason?: string;
+    rawFinishReason?: string;
+    providerResponseId?: string;
+    providerError?: string;
+    geminiRequestStarted?: boolean;
+    geminiResponseReceived?: boolean;
+    geminiErrorEmitted?: boolean;
+    geminiExecutionDurationMs?: number;
+    tokenUsage?: { inputTokens?: number; outputTokens?: number; totalTokens?: number };
+    estimatedCostUsd?: number;
 }
 
 export interface TypeMetrics {
@@ -86,6 +102,7 @@ export interface EvalConfig {
   mcpUrl: string;
   genieUrl: string;
   geminiConfigured: boolean;
+  model: string;
   runId: string;
   timestamp: string;
 }

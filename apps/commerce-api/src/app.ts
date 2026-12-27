@@ -7,6 +7,8 @@ import { authRouter } from "./routes/auth.js";
 import { restaurantRouter } from "./routes/restaurants.js";
 import { cartRouter } from "./routes/cart.js";
 import { orderRouter } from "./routes/orders.js";
+import { preferencesRouter } from "./routes/preferences.js";
+import { groupRouter } from "./routes/groups.js";
 import { errorHandler } from "./middleware/errors.js";
 
 export function createApp() {
@@ -39,6 +41,8 @@ export function createApp() {
   app.use(restaurantRouter);
   app.use(cartRouter);
   app.use(orderRouter);
+  app.use(preferencesRouter);
+  app.use(groupRouter);
 
   app.get("/health", (_req, res) => res.json({ status: "ok" }));
   app.use((_req, res) => {

@@ -37,3 +37,13 @@ temp/
 *.dump
 *.backup
 *.sql.gz
+
+# Local editor agent workspace
+.kilo/
+
+# Local miscellaneous file
+er.name
+
+# Local build and tool caches
+.vercel/
+.eslintcache

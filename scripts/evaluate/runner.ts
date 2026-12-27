@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync, copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { runDeterministicEvaluation } from "./deterministic.js";
 import { runGeminiEvaluation } from "./gemini.js";
@@ -35,7 +35,7 @@ function getCategoriesCovered(intentIds: number[]): string[] {
 async function main() {
   const runId = `eval-${Date.now()}`;
   const timestamp = new Date().toISOString();
-  const geminiConfigured = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0);
+  const geminiConfigured = process.argv.includes("--allow-gemini") && Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0);
 
   console.log(`Twiggy Evaluation Framework - Phase 7 Step 1`);
   console.log(`Run ID: ${runId}`);
@@ -71,6 +71,12 @@ async function main() {
 
   // Generate report
   const allResults = [...deterministicResults, ...geminiResults];
+  const tokenUsageAvailable = allResults.some(
+    (r) => r.evaluationType === "gemini" && r.tokenUsage?.totalTokens !== undefined,
+  );
+  // Cost is only reported when reliable pricing and measured usage are both available.
+  const costAvailable = false;
+
   const summary = {
     totalIntentsEvaluated: allResults.length,
     successfulIntents: allResults.filter((r) => r.passed).length,
@@ -122,9 +128,10 @@ async function main() {
       safetyViolations: geminiResults.reduce((sum, r) => sum + r.safetyViolations.length, 0),
     },
     geminiAvailable: geminiConfigured,
-    tokenUsageAvailable: false,
-    costAvailable: false,
+    tokenUsageAvailable,
+    costAvailable,
   };
+
 
   const config: EvalConfig = {
     intentsCovered: SELECTED_INTENT_IDS,
@@ -133,6 +140,7 @@ async function main() {
     mcpUrl: process.env.MCP_SERVER_URL ?? "http://localhost:4001/mcp",
     genieUrl: process.env.GENIE_API_URL ?? "http://localhost:4002",
     geminiConfigured,
+    model: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
     runId,
     timestamp,
   };
@@ -140,6 +148,16 @@ async function main() {
   const report: EvalReport = { config, summary: summary as any, results: allResults };
 
   const outputDir = join(process.cwd(), "scripts", "evaluate", "results");
+
+  // Preserve previous reports before overwriting
+  const preliminaryDir = join(outputDir, "preliminary");
+  for (const file of ["eval-report.json", "eval-report.csv", "eval-summary.txt"]) {
+    const src = join(outputDir, file);
+    if (existsSync(src)) {
+      copyFileSync(src, join(preliminaryDir, `${file}.run-${runId}`));
+    }
+  }
+
   writeReports(report, allResults, outputDir);
 
   console.log(`Reports written to: ${outputDir}`);
