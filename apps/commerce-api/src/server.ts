@@ -8,7 +8,7 @@ const simulatorIntervalMs = Number(process.env.ORDER_SIMULATOR_INTERVAL_MS ?? 30
 if (!Number.isInteger(simulatorIntervalMs) || simulatorIntervalMs < 1000) {
   throw new Error("ORDER_SIMULATOR_INTERVAL_MS must be an integer of at least 1000.");
 }
-const server = app.listen(port, () => {
+const server = app.listen({ port: port, host: process.env.TWIGGY_LISTEN_HOST }, () => {
   console.log(`Twiggy Commerce API listening on port ${port}`);
 });
 const simulatorInterval =
