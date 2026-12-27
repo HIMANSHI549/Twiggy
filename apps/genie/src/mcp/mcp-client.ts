@@ -41,6 +41,7 @@ export class McpClient {
   async callTool(
     authorization: string,
     request: McpToolCall,
+    executionId?: string,
   ): Promise<CallToolResult> {
     return this.withClient(authorization, async (client) => {
       try {
@@ -52,24 +53,29 @@ export class McpClient {
       } catch (error) {
         throw this.mapRequestError(error);
       }
-    });
+    }, executionId);
   }
 
   private async withClient<T>(
     authorization: string,
     callback: (client: Client) => Promise<T>,
+    executionId?: string,
   ): Promise<T> {
     const client = new Client({
       name: "twiggy-genie",
       version: "0.1.0",
     });
+    const headers: Record<string, string> = {
+      Authorization: authorization,
+    };
+    if (executionId) {
+      headers["x-execution-id"] = executionId;
+    }
     const transport = new StreamableHTTPClientTransport(
       new URL(this.options.serverUrl),
       {
         requestInit: {
-          headers: {
-            Authorization: authorization,
-          },
+          headers,
           signal: AbortSignal.timeout(this.options.requestTimeoutMs),
         },
       },

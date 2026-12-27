@@ -8,7 +8,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import type { OrderPreview, PlacedOrder } from "@/lib/types";
 
-export function CheckoutPage() {
+export function CheckoutPage({ groupId }: { groupId?: string }) {
   const { refresh: refreshCart } = useCart();
   const [preview, setPreview] = useState<OrderPreview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -27,7 +27,7 @@ export function CheckoutPage() {
       const response = await fetch("/api/checkout/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: "{}",
+        body: JSON.stringify(groupId ? { groupOrderId: groupId } : {}),
       });
       const payload = await response.json() as {
         data?: OrderPreview;
@@ -47,7 +47,7 @@ export function CheckoutPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [groupId]);
 
   useEffect(() => {
     if (initialPreviewStartedRef.current) return;

@@ -68,7 +68,10 @@ export class ConversationManager {
     const id = existing && existing.expiresAt > now
       ? conversationId!
       : randomUUID();
-    const bounded = messages.slice(-this.maxMessages);
+    const history = existing && existing.expiresAt > now && messages.length === 1 && messages[0].role === "user"
+      ? [...existing.messages, ...messages]
+      : messages;
+    const bounded = history.slice(-this.maxMessages);
     const state = this.conversations.get(this.key(authorization, id));
     this.conversations.set(this.key(authorization, id), {
       messages: bounded,

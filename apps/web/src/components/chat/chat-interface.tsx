@@ -17,8 +17,11 @@ import {
   User,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { VoiceInput } from "@/components/chat/voice-input";
+import { SavedPreferenceDraft } from "@/components/chat/saved-preference-draft";
 import { ErrorState } from "@/components/ui/error-state";
 import { parseGenieSseStream, type GenieEvent } from "@/lib/genie-sse";
+import { trimGenieChatHistory } from "@/lib/genie-chat-history";
 
 type MessageStatus = "complete" | "streaming" | "error";
 
@@ -40,6 +43,7 @@ interface OrderResult {
 }
 
 const examplePrompts = [
+  "Bengaluru mein 300 ke andar veg khana dikhao",
   "Find vegetarian restaurants in Bengaluru",
   "Show me vegan dishes under ₹500",
   "What's in my cart?",
@@ -227,9 +231,9 @@ export function ChatInterface({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(conversation ? { conversationId: conversation } : {}),
-          messages: history
-            .filter((message) => message.status !== "error")
-            .map(({ role, content }) => ({ role, content })),
+          messages: trimGenieChatHistory(
+            history.filter((message) => message.status !== "error"),
+          ).map(({ role, content }) => ({ role, content })),
         }),
         signal: controller.signal,
       });
@@ -259,7 +263,7 @@ export function ChatInterface({
           );
         } else if (event.type === "tool-status") {
           setToolActivity(
-            event.status === "started"
+            event.status === "started" || event.status === "input-start"
               ? toolProgress(event.toolName)
               : `${event.toolName} failed`,
           );
@@ -473,7 +477,7 @@ export function ChatInterface({
             </div>
           ) : (
             <div className="space-y-5">
-              {messages.map((message) => (
+              {messages.filter((message) => !(message.role === "assistant" && message.status === "error" && !message.content)).map((message) => (
                 <div
                   key={message.id}
                   className={`flex gap-3 ${message.role === "user" ? "justify-end" : "justify-start"}`}
@@ -558,6 +562,8 @@ export function ChatInterface({
               <Send size={18} />
             </Button>
           </div>
+          <SavedPreferenceDraft disabled={pending} onDraft={setInput} />
+          <VoiceInput disabled={pending} onTranscript={(text) => setInput((current) => (current + (current ? " " : "") + text).slice(0, 4000))} />
           <p className="mt-2 text-[11px] text-[#8a8179]">
             Enter sends · Shift+Enter adds a new line
           </p>

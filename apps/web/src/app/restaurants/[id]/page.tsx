@@ -94,6 +94,9 @@ export default async function RestaurantDetailsPage({
           This restaurant is currently closed. Menu details are shown for reference.
         </div>
       ) : null}
+      {restaurant.isOpen ? (
+        <Link href={`/groups?restaurant=${encodeURIComponent(restaurant.id)}`} className="mt-5 inline-block text-sm font-semibold text-[#b4422b] underline">Start a group order</Link>
+      ) : null}
       <section className="mt-12">
         <h2 className="text-2xl font-semibold tracking-tight text-[#25211e]">
           Menu

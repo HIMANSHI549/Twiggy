@@ -4,6 +4,7 @@ declare global {
       mcpAuth?: {
         userId: string;
         authorization: string;
+        executionId?: string;
       };
     }
   }

@@ -1,0 +1,629 @@
+{
+  "timestamp": "2026-12-27T09:53:08.652Z",
+  "database": "twiggy_verify_7bb87ff25fb6",
+  "scope": "read-only food-rule checks; not full intent evaluation",
+  "selectedIntents": 25,
+  "geminiCalls": 0,
+  "mcpCalls": 0,
+  "cleanup": "No database writes performed",
+  "totals": {
+    "diet": {
+      "tested": 75000,
+      "failed": 0
+    },
+    "allergen": {
+      "tested": 75000,
+      "failed": 0
+    },
+    "availability": {
+      "tested": 75000,
+      "failed": 0
+    },
+    "budget": {
+      "tested": 14,
+      "failed": 0
+    }
+  },
+  "results": [
+    {
+      "intentId": 1,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 2,
+          "failed": 0
+        }
+      },
+      "latencyMs": 26
+    },
+    {
+      "intentId": 2,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 22
+    },
+    {
+      "intentId": 3,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 18
+    },
+    {
+      "intentId": 4,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 12
+    },
+    {
+      "intentId": 5,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 2,
+          "failed": 0
+        }
+      },
+      "latencyMs": 10
+    },
+    {
+      "intentId": 6,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 19
+    },
+    {
+      "intentId": 7,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 2,
+          "failed": 0
+        }
+      },
+      "latencyMs": 39
+    },
+    {
+      "intentId": 8,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 3
+    },
+    {
+      "intentId": 9,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 41
+    },
+    {
+      "intentId": 10,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 26
+    },
+    {
+      "intentId": 11,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 13
+    },
+    {
+      "intentId": 12,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 18
+    },
+    {
+      "intentId": 13,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 2,
+          "failed": 0
+        }
+      },
+      "latencyMs": 26
+    },
+    {
+      "intentId": 14,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 2,
+          "failed": 0
+        }
+      },
+      "latencyMs": 26
+    },
+    {
+      "intentId": 15,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 3
+    },
+    {
+      "intentId": 16,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 48
+    },
+    {
+      "intentId": 17,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 26
+    },
+    {
+      "intentId": 18,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 11
+    },
+    {
+      "intentId": 19,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 18
+    },
+    {
+      "intentId": 20,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 2,
+          "failed": 0
+        }
+      },
+      "latencyMs": 31
+    },
+    {
+      "intentId": 21,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 2,
+          "failed": 0
+        }
+      },
+      "latencyMs": 37
+    },
+    {
+      "intentId": 22,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 4
+    },
+    {
+      "intentId": 23,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 50
+    },
+    {
+      "intentId": 24,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 28
+    },
+    {
+      "intentId": 25,
+      "scope": "food-rule behavior only",
+      "fullIntentOutcome": "NOT_EVALUATED",
+      "checks": {
+        "diet": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "allergen": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "availability": {
+          "tested": 3000,
+          "failed": 0
+        },
+        "budget": {
+          "tested": 0,
+          "failed": 0
+        }
+      },
+      "latencyMs": 11
+    }
+  ]
+}

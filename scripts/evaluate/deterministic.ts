@@ -1,6 +1,7 @@
 import { createApp } from "../../apps/commerce-api/src/app.js";
 import request from "supertest";
 import { prisma } from "@twiggy/database";
+import { randomUUID } from "node:crypto";
 import { Intent, IntentResult, ToolCallRecord, SafetyViolation, EvalCheck } from "./types.js";
 import { assertDishAllowed, type GuardrailProfile, type GuardrailDish, type GuardrailRestaurant, GuardrailError } from "@twiggy/guardrails";
 
@@ -151,6 +152,7 @@ export async function runDeterministicEvaluation(intents: Intent[]): Promise<Int
   const results: IntentResult[] = [];
 
   for (const intent of intents) {
+    const executionId = randomUUID();
     const checks: EvalCheck[] = [];
     const toolCalls: ToolCallRecord[] = [];
     const safetyViolations: SafetyViolation[] = [];
@@ -426,6 +428,7 @@ export async function runDeterministicEvaluation(intents: Intent[]): Promise<Int
       category: "deterministic",
       subcategory: "commerce_api",
       evaluationType: "deterministic",
+      executionId,
       expected: intent.expect,
       actual,
       passed,
@@ -434,6 +437,12 @@ export async function runDeterministicEvaluation(intents: Intent[]): Promise<Int
       latencyMs: totalLatencyMs,
       safetyViolations,
       error: !passed && checks.some((c) => !c.passed) ? "Check failures" : undefined,
+      model: undefined,
+      finishReason: undefined,
+      providerError: undefined,
+      geminiRequestStarted: undefined,
+      geminiResponseReceived: undefined,
+      geminiExecutionDurationMs: undefined,
     });
   }
 

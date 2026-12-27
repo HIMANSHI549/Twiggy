@@ -47,7 +47,11 @@ export const authenticateMcp: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    req.mcpAuth = { userId, authorization };
+    req.mcpAuth = {
+      userId,
+      authorization,
+      executionId: req.header("x-execution-id") ?? undefined,
+    };
     next();
   } catch {
     res.status(503).json({

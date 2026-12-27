@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import {
+  normalizeDietPreference,
   profileSchema,
   type ProfileFormValues,
 } from "@/lib/auth-schemas";
@@ -29,7 +30,7 @@ export function ProfileForm({
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
-      diet: profile?.diet ?? "veg",
+      diet: profile ? normalizeDietPreference(profile.diet) : "veg",
       allergens: profile?.allergens ?? [],
       city: profile?.city ?? null,
       deliveryAddress: profile?.deliveryAddress ?? null,
@@ -93,6 +94,7 @@ export function ProfileForm({
         <select
           id="profile-diet"
           className="h-12 w-full rounded-2xl border border-[#ded3c8] bg-white px-4 text-sm outline-none focus:border-[#e75b38]"
+          defaultValue={profile ? normalizeDietPreference(profile.diet) : "veg"}
           {...register("diet")}
         >
           <option value="veg">Vegetarian</option>

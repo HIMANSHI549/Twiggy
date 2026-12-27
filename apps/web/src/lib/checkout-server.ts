@@ -80,7 +80,7 @@ export async function clearCheckoutState(): Promise<void> {
   await clearCheckoutCookie();
 }
 
-export async function createCheckoutPreview(): Promise<OrderPreview> {
+export async function createCheckoutPreview(groupOrderId?: string): Promise<OrderPreview> {
   pruneExpiredCheckoutStates();
   const token = await getSessionToken();
   if (!token) throw new ApiRequestError("UNAUTHENTICATED", "Sign in to continue.");
@@ -88,7 +88,7 @@ export async function createCheckoutPreview(): Promise<OrderPreview> {
   const response = await createApiClient().commerce.request<
     { data: CommercePreview }
   >(
-    "/api/orders/preview",
+    groupOrderId ? "/api/groups/" + encodeURIComponent(groupOrderId) + "/preview" : "/api/orders/preview",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },

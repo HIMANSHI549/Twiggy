@@ -19,7 +19,7 @@ export type DietPreference =
 export interface UserProfile {
   id: string;
   userId: string;
-  diet: DietPreference;
+  diet: DietPreference | Uppercase<DietPreference>;
   allergens: string[];
   city: string | null;
   deliveryAddress: string | null;

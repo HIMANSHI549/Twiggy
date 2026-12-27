@@ -2,7 +2,7 @@ export type GenieMessageEvent =
   | { type: "status"; status: "ready" }
   | { type: "status"; status: "streaming"; conversationId: string }
   | { type: "text"; text: string }
-  | { type: "tool-status"; status: "started" | "failed"; toolName: string }
+  | { type: "tool-status"; status: "input-start" | "started" | "failed"; toolName: string }
   | { type: "tool-result"; toolName: string; output: unknown }
   | { type: "error"; code: string; message: string };
 
@@ -60,14 +60,7 @@ export async function parseGenieSseStream(
         if (event.type === "done") sawDone = true;
       }
     }
-    buffer += decoder.decode();
-    if (buffer.trim()) {
-      const event = parseGenieSseBlock(buffer);
-      if (event) {
-        onEvent(event);
-        if (event.type === "done") sawDone = true;
-      }
-    }
+    // An SSE event is dispatched only after its terminating blank line.
     return sawDone;
   } finally {
     reader.releaseLock();

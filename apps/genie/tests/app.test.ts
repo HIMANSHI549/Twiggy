@@ -11,6 +11,7 @@ const fakeAiService: GeminiStreamRunner = {
   stream: () => ({
     fullStream: (async function* () {
       yield { type: "text-delta", id: "text", text: "Hello from Genie" };
+      yield { type: "finish", finishReason: "stop" };
     })(),
   }) as never,
 };
@@ -75,12 +76,16 @@ describe("Genie initial service", () => {
       "genie.message",
       "genie.message",
       "genie.message",
+      "genie.message",
+      "genie.message",
       "genie.done",
     ]);
     expect(events[0]?.data).toEqual({ type: "status", status: "ready" });
     expect(events[1]?.data).toMatchObject({ type: "status", status: "streaming" });
-    expect(events[2]?.data).toEqual({ type: "text", text: "Hello from Genie" });
-    expect(events[3]?.data).toMatchObject({ type: "done" });
+    expect(events[2]?.data).toMatchObject({ type: "gemini-request-started" });
+    expect(events[3]?.data).toEqual({ type: "text", text: "Hello from Genie" });
+    expect(events[4]?.data).toMatchObject({ type: "gemini-response-received" });
+    expect(events[5]?.data).toMatchObject({ type: "done" });
   });
 
   it("rejects invalid chat requests", async () => {
@@ -360,7 +365,7 @@ describe("Genie initial service", () => {
         confirmationId: "b8f21b8d-50ee-4ca7-a484-bdc0d66e4896",
         additionalHighValueConfirmation: false,
       },
-    });
+    }, undefined);
   });
 
   it("validates environment values", () => {

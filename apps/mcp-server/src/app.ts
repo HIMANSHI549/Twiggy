@@ -4,12 +4,12 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { authenticateMcp } from "./auth/authenticate-mcp.js";
 import { registerTwiggyTools } from "./tools/register-tools.js";
 
-function createMcpServer(userId: string, authorization: string) {
+function createMcpServer(userId: string, authorization: string, executionId?: string) {
   const server = new McpServer({
     name: "twiggy-commerce",
     version: "0.1.0",
   });
-  registerTwiggyTools(server, { userId, authorization });
+  registerTwiggyTools(server, { userId, authorization, executionId });
   return server;
 }
 
@@ -27,7 +27,7 @@ export function createMcpApp() {
       return;
     }
 
-    const server = createMcpServer(context.userId, context.authorization);
+    const server = createMcpServer(context.userId, context.authorization, context.executionId);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
     });
