@@ -21,6 +21,7 @@ import { VoiceInput } from "@/components/chat/voice-input";
 import { SavedPreferenceDraft } from "@/components/chat/saved-preference-draft";
 import { ErrorState } from "@/components/ui/error-state";
 import { parseGenieSseStream, type GenieEvent } from "@/lib/genie-sse";
+import { trimGenieChatHistory } from "@/lib/genie-chat-history";
 
 type MessageStatus = "complete" | "streaming" | "error";
 
@@ -230,9 +231,9 @@ export function ChatInterface({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(conversation ? { conversationId: conversation } : {}),
-          messages: history
-            .filter((message) => message.status !== "error")
-            .map(({ role, content }) => ({ role, content })),
+          messages: trimGenieChatHistory(
+            history.filter((message) => message.status !== "error"),
+          ).map(({ role, content }) => ({ role, content })),
         }),
         signal: controller.signal,
       });
@@ -262,7 +263,7 @@ export function ChatInterface({
           );
         } else if (event.type === "tool-status") {
           setToolActivity(
-            event.status === "started"
+            event.status === "started" || event.status === "input-start"
               ? toolProgress(event.toolName)
               : `${event.toolName} failed`,
           );

@@ -106,3 +106,41 @@ describe("Genie SSE protocol", () => {
     expect(output).toContain("b8f21b8d-50ee-4ca7-a484-bdc0d66e4896");
   });
 });
+
+describe("standalone Genie SSE EOF handling", () => {
+  const done = 'event: genie.done\ndata: {"type":"done","conversationId":"example"}';
+
+  async function parse(chunks: string[]) {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        chunks.forEach((chunk) => controller.enqueue(encoder.encode(chunk)));
+        controller.close();
+      },
+    });
+    const events: unknown[] = [];
+    const completed = await parseGenieSseStream(stream, (event) => events.push(event));
+    return { completed, events };
+  }
+
+  it("does not dispatch an unterminated done event at EOF", async () => {
+    expect(await parse([done])).toEqual({ completed: false, events: [] });
+    expect(await parse([done + "\n"])).toEqual({ completed: false, events: [] });
+  });
+
+  it("dispatches a properly terminated done event across chunks", async () => {
+    expect(await parse([done.slice(0, 12), done.slice(12), "\r", "\n\r", "\n"]))
+      .toEqual({
+        completed: true,
+        events: [{ type: "done", conversationId: "example" }],
+      });
+  });
+
+  it("retains complete events but discards an unfinished final block", async () => {
+    const text = 'event: genie.message\ndata: {"type":"text","text":"Hello"}\n\n';
+    expect(await parse([text + done.slice(0, -3)])).toEqual({
+      completed: false,
+      events: [{ type: "text", text: "Hello" }],
+    });
+  });
+});

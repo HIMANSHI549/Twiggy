@@ -71,22 +71,27 @@ export function redactGenieSseStream(
 
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
-      const { done, value } = await reader.read();
-      if (done) {
-        buffer += decoder.decode();
-        if (buffer.trim()) {
-          const transformed = transformBlock(buffer);
-          if (transformed) controller.enqueue(encoder.encode(transformed));
+      // Keep reading until a complete forwarded event is available.
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) {
+          // SSE dispatch requires a terminating blank line. Discard any
+          // unfinished frame, even when its JSON happens to be valid.
+          controller.close();
+          return;
         }
-        controller.close();
-        return;
-      }
-      buffer += decoder.decode(value, { stream: true });
-      const blocks = buffer.split(/\r?\n\r?\n/);
-      buffer = blocks.pop() ?? "";
-      for (const block of blocks) {
-        const transformed = transformBlock(block);
-        if (transformed) controller.enqueue(encoder.encode(transformed));
+        buffer += decoder.decode(value, { stream: true });
+        const blocks = buffer.split(/\r?\n\r?\n/);
+        buffer = blocks.pop() ?? "";
+        let emitted = false;
+        for (const block of blocks) {
+          const transformed = transformBlock(block);
+          if (transformed) {
+            controller.enqueue(encoder.encode(transformed));
+            emitted = true;
+          }
+        }
+        if (emitted) return;
       }
     },
     cancel(reason) {
