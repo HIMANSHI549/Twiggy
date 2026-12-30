@@ -4,7 +4,7 @@ import http from "node:http";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { createGateway } from "./start-combined.mjs";
+import { createGateway, waitForServices } from "./start-combined.mjs";
 
 async function listen(server) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -121,4 +121,32 @@ test("GET / reaches the built Next.js production server", {
     await close(gateway);
     child.kill();
   }
+});
+
+test("startup waits for every service to listen", async () => {
+  const first = http.createServer();
+  const delayed = http.createServer();
+  const firstPort = await listen(first);
+  const delayedPort = await listen(delayed);
+  await close(delayed);
+  let timer;
+  try {
+    timer = setTimeout(() => delayed.listen(delayedPort, "127.0.0.1"), 100);
+    await waitForServices({ commerce: firstPort, web: delayedPort }, { timeoutMs: 4000 });
+    assert.equal(delayed.listening, true);
+  } finally {
+    clearTimeout(timer);
+    if (delayed.listening) await close(delayed);
+    await close(first);
+  }
+});
+
+test("startup reports unavailable services and supports cancellation", async () => {
+  const reservation = http.createServer();
+  const port = await listen(reservation);
+  await close(reservation);
+  await assert.rejects(waitForServices({ web: port }, { timeoutMs: 50 }), /web/);
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(waitForServices({ web: port }, { signal: controller.signal }), /cancelled/);
 });

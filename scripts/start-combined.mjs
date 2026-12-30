@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import http from "node:http";
+import net from "node:net";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -85,7 +86,30 @@ function portValue(value, fallback) {
   return port;
 }
 
-function main() {
+export async function waitForServices(ports, { timeoutMs = 90000, signal } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  const pending = new Set(Object.keys(ports));
+  while (pending.size && Date.now() < deadline && !signal?.aborted) {
+    await Promise.all([...pending].map((name) => new Promise((resolve) => {
+      const socket = net.createConnection({ host: "127.0.0.1", port: ports[name] });
+      const finish = (ready) => {
+        socket.destroy();
+        if (ready) pending.delete(name);
+        resolve();
+      };
+      socket.once("connect", () => finish(true));
+      socket.once("error", () => finish(false));
+      socket.setTimeout(1000, () => finish(false));
+    })));
+    if (pending.size && !signal?.aborted) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  if (signal?.aborted) throw new Error("Startup cancelled.");
+  if (pending.size) throw new Error("Services failed to become ready: " + [...pending].join(", "));
+}
+
+async function main() {
   const ports = {
     commerce: portValue(process.env.TWIGGY_COMMERCE_PORT, 4000),
     mcp: portValue(process.env.TWIGGY_MCP_PORT, 4001),
@@ -99,6 +123,7 @@ function main() {
 
   const gateway = createGateway(ports);
   const children = new Set();
+  const startup = new AbortController();
   let stopping = false;
   let exitCode = 0;
   let timer;
@@ -110,7 +135,8 @@ function main() {
     if (stopping) return;
     stopping = true;
     exitCode = code;
-    gateway.close();
+    startup.abort();
+    if (gateway.listening) gateway.close();
     for (const child of children) child.kill("SIGTERM");
     if (!children.size) finish();
     timer = setTimeout(() => {
@@ -163,9 +189,21 @@ function main() {
     console.error("Could not bind the combined HTTP server.");
     stop(1);
   });
-  gateway.listen(publicPort, "0.0.0.0", () => console.log("Twiggy combined backend listening on port " + publicPort));
   process.once("SIGTERM", () => stop(0));
   process.once("SIGINT", () => stop(0));
+  try {
+    await waitForServices(ports, { signal: startup.signal });
+  } catch (error) {
+    if (!stopping) {
+      console.error(error.message);
+      stop(1);
+    }
+    return;
+  }
+  if (stopping) return;
+  gateway.listen(publicPort, "0.0.0.0", () => console.log("Twiggy combined backend listening on port " + publicPort));
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) main();
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  main().catch((error) => { console.error(error.message); process.exitCode = 1; });
+}
